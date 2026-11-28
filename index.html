@@ -74793,18 +74793,31 @@ try{
       + '.barra button{background:' + RP.oro + ';color:#fff;border:none;border-radius:8px;padding:8px 18px;font-weight:700;font-size:13px;cursor:pointer}'
       + '.barra .sp{flex:1}'
       /* copertina: bianca, accento blu, foto reale se c'è */
-      + '.vcop{padding:0}'
-      + '.vcop .intesta{display:flex;justify-content:space-between;align-items:center;padding:14mm 16mm 0}'
-      + '.vcop .intesta img{height:11mm;max-width:48mm;object-fit:contain}'
-      + '.vcop .occhiello{padding:0 16mm;margin-top:8mm}'
-      + '.vcop h1{padding:0 16mm;color:' + RP.navy + ';font-size:30pt;margin:2.5mm 0 4mm}'
-      + '.vcop .riga-ind{margin:0 16mm 6mm;background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:2.5mm 4mm;font-size:11.5pt;color:' + RP.ardesia + '}'
-      + '.vcop .foto{margin:0 16mm;height:78mm;border-radius:8px;background-size:cover;background-position:center;background-color:' + RP.chiaro + '}'
-      + '.vcop .tip{padding:5mm 16mm 0}.vcop .tip .occhiello{padding:0;margin:0}.vcop .tip .v{font-size:16pt;font-weight:800;color:' + RP.navy + ';margin-top:1mm}'
-      + '.vcop .meta{display:grid;grid-template-columns:1fr 1fr;gap:6mm;padding:5mm 16mm 0}'
-      + '.vcop .meta b{display:block;font-size:7.3pt;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:' + RP.grigio + ';margin-bottom:1mm}'
-      + '.vcop .meta div>span{font-size:10.5pt;color:' + RP.navy + '}'
-      + '.vcop .tag{position:absolute;left:16mm;bottom:12mm;font-size:8.5pt;color:' + RP.grigio + '}'
+      /* [28 nov 2026] frontespizio "stile Canva" chiesto da Enzo: poche tinte
+         (il blu del brand + il navy del testo, basta), ma più grafico di
+         prima — fascia colorata, logo su chip bianco, badge prezzo "a
+         sticker" sulla foto, fascia colorata anche in fondo pagina. */
+      + '.vcop{padding:0;position:relative;overflow:hidden}'
+      + '.vcop .banda{background:' + RP.oro + ';height:34mm;position:relative}'
+      + '.vcop .banda::after{content:"";position:absolute;right:-18mm;top:-18mm;width:70mm;height:70mm;border-radius:50%;background:rgba(255,255,255,.08)}'
+      + '.vcop .intesta{display:flex;justify-content:flex-start;align-items:center;padding:7mm 16mm 0;position:relative;z-index:2}'
+      + '.vcop .intesta .chip{background:#fff;border-radius:3mm;padding:3mm 5mm;box-shadow:0 2px 10px rgba(0,0,0,.12);display:inline-flex;align-items:center}'
+      + '.vcop .intesta img{height:9mm;max-width:40mm;object-fit:contain;display:block}'
+      + '.vcop .intesta b{font-size:9pt;font-weight:800;letter-spacing:.08em;color:' + RP.navy + '}'
+      + '.vcop .occhiello{padding:0 16mm;margin-top:11mm}'
+      + '.vcop h1{padding:0 16mm;color:' + RP.navy + ';font-size:29pt;margin:2.5mm 0 4mm;letter-spacing:-.01em}'
+      + '.vcop .riga-ind{margin:0 16mm 6mm;background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-left:3px solid ' + RP.oro + ';border-radius:8px;padding:2.5mm 4mm;font-size:11.5pt;color:' + RP.ardesia + '}'
+      + '.vcop .foto-wrap{margin:0 16mm 6mm;position:relative}'
+      + '.vcop .foto{height:74mm;border-radius:8px;background-size:cover;background-position:center;background-color:' + RP.chiaro + ';border:3px solid ' + RP.oro + '}'
+      + '.vcop .prezzo-sticker{position:absolute;right:5mm;bottom:-6mm;background:' + RP.oro + ';color:#fff;border-radius:50mm;padding:4mm 7mm;box-shadow:0 4px 14px rgba(37,99,235,.35);text-align:center}'
+      + '.vcop .prezzo-sticker .e{font-size:6.8pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85}'
+      + '.vcop .prezzo-sticker .v{font-size:14pt;font-weight:800;line-height:1.1}'
+      + '.vcop .tip{padding:9mm 16mm 0}.vcop .tip .occhiello{padding:0;margin:0}.vcop .tip .v{font-size:16pt;font-weight:800;color:' + RP.navy + ';margin-top:1mm}'
+      + '.vcop .piede{position:absolute;left:0;right:0;bottom:0;background:' + RP.navy + ';color:#fff;padding:6mm 16mm;display:flex;justify-content:space-between;align-items:center;gap:6mm}'
+      + '.vcop .piede .meta{display:flex;gap:10mm}'
+      + '.vcop .piede .meta b{display:block;font-size:7pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}'
+      + '.vcop .piede .meta span{font-size:10pt}'
+      + '.vcop .piede .tag{font-size:8pt;opacity:.8;text-align:right}'
       /* chiusura: chiara, con una fascia blu sottile invece della pagina intera a fondo blu notte */
       + '.vclose-cta{background:' + RP.navy + ';color:#fff;border-radius:10px;padding:6mm 7mm;margin:0 0 5mm}'
       + '.vclose-cta h2{color:#fff;margin:0 0 2mm;font-size:13pt}'
@@ -74890,22 +74903,27 @@ try{
     var telAg = (typeof getTelefonoAgenzia === 'function' ? getTelefonoAgenzia() : '') || '';
     var emailAg = (typeof getEmailAgenzia === 'function' ? getEmailAgenzia() : '') || '';
 
-    /* 1 · COPERTINA — bianca, foto reale se c'è */
+    /* 1 · COPERTINA — stile "Canva": fascia blu in alto con logo su chip
+       bianco, foto con badge prezzo a sticker, fascia blu in fondo pagina.
+       Il prezzo in copertina (r.valFinale) compare SOLO se è già stato
+       calcolato: mai un numero inventato o segnaposto. */
     var secondoLogo = m.loghi && m.loghi[0] ? m.loghi[0].url : '';
     pagine.push('<section class="pag vcop">'
-      + '<div class="intesta">' + (m.logo ? '<img src="' + E(m.logo) + '" alt="">' : (m.soloImg ? '' : '<b style="font-size:10pt;font-weight:800;letter-spacing:.1em;color:' + RP.navy + '">' + sx(m.agenzia) + '</b>'))
-      + (secondoLogo ? '<img src="' + E(secondoLogo) + '" alt="">' : '') + '</div>'
+      + '<div class="banda"><div class="intesta">'
+      + (m.logo ? '<div class="chip"><img src="' + E(m.logo) + '" alt="">' + (secondoLogo ? '<img src="' + E(secondoLogo) + '" alt="" style="margin-left:4mm">' : '') + '</div>'
+          : (m.soloImg ? '' : '<div class="chip"><b>' + sx(m.agenzia) + '</b></div>'))
+      + '</div></div>'
       + '<div class="occhiello">Report di valutazione</div>'
       + '<h1>Valutazione immobiliare</h1>'
       + '<div class="riga-ind">' + sx([r.indirizzo, r.comune].filter(Boolean).join(' · ') || 'Indirizzo e comune') + '</div>'
-      + '<div class="foto"' + (m.foto ? ' style="background-image:url(\'' + E(m.foto) + '\')"' : '') + '></div>'
+      + '<div class="foto-wrap"><div class="foto"' + (m.foto ? ' style="background-image:url(\'' + E(m.foto) + '\')"' : '') + '></div>'
+      + (num(r.valFinale) > 0 ? '<div class="prezzo-sticker"><div class="e">Valore indicativo</div><div class="v">' + eur(r.valFinale) + '</div></div>' : '') + '</div>'
       + '<div class="tip"><div class="occhiello">La proprietà</div><div class="v">' + sx(r.tipo || 'Immobile') + '</div></div>'
-      + '<div class="meta">'
+      + '<div class="piede"><div class="meta">'
       + '<div><b>Predisposto per</b><span>' + sx(r.proprietario || '—') + '</span></div>'
       + '<div><b>Data del report</b><span>' + sx(dataTxt) + '</span></div>'
-      + '</div>'
-      + '<div class="tag">Analisi commerciale preliminare · a cura di ' + sx(m.agente) + '</div>'
-      + FOOT(1) + '</section>');
+      + '</div><div class="tag">Analisi commerciale preliminare<br>a cura di ' + sx(m.agente) + '</div></div>'
+      + '</section>');
 
     /* 2 · L'IMMOBILE — Caratteristiche + Servizi di zona, prima due pagine separate */
     var stato = fattoreVoce(m, /stato di manutenzione/i);
