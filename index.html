@@ -75223,7 +75223,8 @@ try{
       + '<div class="riq">' + svgCascata(m, true) + '</div>'
       + riqMetodi(m)
       + '<h3>Motivazione del prezzo proposto</h3><p>' + (r.commento ? sx(r.commento) : 'Il prezzo di proposta aggiunge un margine di trattativa al valore centrale; il minimo di trattativa (' + eur(r.minimo) + ') è la soglia sotto la quale è consigliabile non scendere.') + '</p>'
-      + '<h3>Presupposti e limiti</h3><p class="piccolo">Questa valutazione è una stima professionale del valore di mercato, basata sui dati indicati e sulle caratteristiche dichiarate dell\'immobile. Non è una perizia giurata né una stima ai fini fiscali o bancari. Dati al ' + sx(dataTxt) + '.</p>'
+      + '<h3>Presupposti e limiti</h3><p class="piccolo">Questo è un valore prudente, costruito sui dati OMI e sui comparabili reali di questa pagina — non il numero più alto possibile per ottenere l\'incarico: un prezzo gonfiato allontana gli acquirenti e allunga i tempi di vendita, un prezzo realistico li avvicina. '
+          + 'Questa valutazione è una stima professionale del valore di mercato, basata sui dati indicati e sulle caratteristiche dichiarate dell\'immobile. Non è una perizia giurata né una stima ai fini fiscali o bancari. Dati al ' + sx(dataTxt) + '.</p>'
       + FOOT(5) + '</section>';
     pagine.push(p5);
 
@@ -75268,6 +75269,18 @@ try{
     /* 8 · CHIUSURA — invito a procedere + (se da sito) prima di vendere + contatti + (se scelti) servizi */
     var passiCta = '<div class="vclose-cta"><h2>Il valore della casa. Un percorso chiaro per venderla.</h2><div class="sep"></div>'
       + '<div class="passi"><div><b class="n">01</b><b class="t">Dati e documenti</b></div><div><b class="n">02</b><b class="t">Confronto con il mercato</b></div><div><b class="n">03</b><b class="t">Prezzo e strategia</b></div></div></div>';
+
+    /* [28 nov 2026] perché conviene affidare la vendita a una sola agenzia:
+       solo argomenti verificabili (un referente solo, marketing concentrato,
+       trattative coordinate), niente percentuali di tempi di vendita non
+       verificate — quelle restano fuori finché non ci sono numeri reali
+       dell'agenzia da mostrare. */
+    var secEsclusiva = '<div class="sez"><h3 style="margin-top:0">Perché conviene un incarico in esclusiva</h3>'
+      + '<div class="sv-griglia">'
+      + '<div class="sv-c"><div class="ic">' + icoServ('clienti') + '</div><div><b>Un solo referente</b><p>Lei parla con una persona sola, che conosce tutta la trattativa: niente annunci doppi né prezzi diversi da un\'agenzia all\'altra, che confondono chi cerca casa.</p></div></div>'
+      + '<div class="sv-c"><div class="ic">' + icoServ('foto') + '</div><div><b>Marketing concentrato</b><p>Foto professionali, Reel e pubblicazione su più portali: un investimento unico sull\'immobile, invece di essere diviso su più agenzie in concorrenza fra loro.</p></div></div>'
+      + '<div class="sv-c"><div class="ic">' + icoServ('trattativa') + '</div><div><b>Trattative coordinate</b><p>Ogni proposta passa da un solo canale: più facile confrontarle, negoziare con calma e scegliere quella giusta, senza pressioni incrociate.</p></div></div>'
+      + '</div></div>';
 
     var secVendere = '';
     if(r.origine === 'sito'){
@@ -75329,7 +75342,7 @@ try{
     var disclaimer = '<p class="piccolo" style="margin-top:4mm">Valutazione commerciale: non costituisce perizia asseverata né verifica di conformità. La conclusione dipende dai dati disponibili e dai presupposti dichiarati.</p>';
 
     pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Contatti e passi successivi')
-      + passiCta + secVendere + secNote + secContatti + secServizi + disclaimer
+      + passiCta + secEsclusiva + secVendere + secNote + secContatti + secServizi + disclaimer
       + FOOT(8) + '</section>');
 
     return '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Valutazione · ' + sx(m.titolo) + '</title>'
