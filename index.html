@@ -74620,46 +74620,45 @@ try{
   /* ── grafico 2: dal valore OMI di base al valore corretto ── */
   /* [17 ott 2026] "completa" (pagina unita, senza comparabili): la cascata
      continua con i valori a corpo e arriva al valore finale, un grafico solo */
+  /* [28 nov 2026] Enzo ha scelto la versione "a linea a gradini" al posto
+     delle barre a cascata: stessi dati e stesso calcolo di prima, ma un
+     percorso unico che sale e scende passo per passo, più leggero da
+     leggere su una pagina con già tante card. */
   function svgCascata(m, completa){
-    var r = m.rec, step = [{et:'Base OMI', v:m.base, tipo:'tot', chiaro:completa}], cur = m.base;
+    var r = m.rec, step = [{et:'Base OMI', v:m.base, tipo:'tot'}], cur = m.base;
     m.fattori.forEach(function(f){
       if(!f.p) return;
       var d = cur * f.p / 100; step.push({et:f.nome.split(' ')[0], p:f.p, da:cur, a:cur + d, tipo:'delta'}); cur += d;
     });
     if(num(r.valOmi) > 0) cur = num(r.valOmi);   /* [20 ott 2026] lo stesso numero della scheda, senza arrotondamenti rifatti */
-    step.push({et:'Valore OMI', v:cur, tipo:'tot', chiaro:completa});
+    step.push({et:'Valore OMI', v:cur, tipo:'tot'});
     if(completa){
       if(m.corpoTot){ step.push({et:'A corpo', da:cur, a:cur + m.corpoTot, tipo:'delta', corpo:true}); cur += m.corpoTot; }
-      step.push({et:'Valore finale', v:r.valFinale, tipo:'tot'});
+      step.push({et:'Valore finale', v:r.valFinale, tipo:'tot', finale:true});
     }
-    /* [18 ott 2026] nella pagina unica il grafico e' piu' basso (stessa larghezza),
-       cosi' ci stanno anche prezzi e "Chi cerca una casa cosi'" */
-    var W = 660, H = completa ? 160 : 230, P = 40, bw = Math.min(70, (W - 2 * P) / step.length - 12);
+    var W = 660, H = completa ? 160 : 230, P = 46;
     var tutti = []; step.forEach(function(s){ if(s.tipo === 'tot') tutti.push(s.v); else tutti.push(s.da, s.a); });
-    var lo = Math.min.apply(null, tutti) * 0.85, hi = Math.max.apply(null, tutti) * 1.04;
+    var lo = Math.min.apply(null, tutti) * 0.9, hi = Math.max.apply(null, tutti) * 1.1;
     lo = Math.floor(lo / 10000) * 10000;
-    var y = function(v){ return 20 + (1 - (v - lo) / (hi - lo)) * (H - 70); };
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">';
-    s += '<line x1="' + P + '" y1="' + y(lo) + '" x2="' + (W - 10) + '" y2="' + y(lo) + '" stroke="' + RP.chiaro + '"/>'
-      + '<text x="' + (P - 4) + '" y="' + (y(lo) + 4) + '" font-size="9" fill="' + RP.grigio + '" text-anchor="end">' + eurK(lo) + '</text>';
-    var passo = (W - 2 * P) / step.length;
+    var y = function(v){ return 20 + (1 - (v - lo) / (hi - lo)) * (H - 66); };
+    var passo = (W - 2 * P) / (step.length - 1);
+    var px = function(i){ return P + passo * i; };
+    var valoreDi = function(st){ return st.tipo === 'tot' ? st.v : st.a; };
+    var ancora = function(i){ return i === 0 ? 'start' : (i === step.length - 1 ? 'end' : 'middle'); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">'
+      + '<defs><linearGradient id="cascArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + RP.oro + '" stop-opacity=".16"/><stop offset="1" stop-color="' + RP.oro + '" stop-opacity="0"/></linearGradient></defs>';
+    s += '<line x1="' + P + '" y1="' + y(lo) + '" x2="' + (W - P) + '" y2="' + y(lo) + '" stroke="' + RP.chiaro + '"/>';
+    var pathD = step.map(function(st, i){ return (i ? 'L' : 'M') + px(i).toFixed(1) + ' ' + y(valoreDi(st)).toFixed(1); }).join('');
+    s += '<path d="' + pathD + ' L' + px(step.length - 1).toFixed(1) + ' ' + y(lo) + ' L' + px(0).toFixed(1) + ' ' + y(lo) + ' Z" fill="url(#cascArea)"/>'
+      + '<path d="' + pathD + '" fill="none" stroke="' + RP.oro + '" stroke-width="2.5"/>';
     step.forEach(function(st, i){
-      var cx = P + passo * i + passo / 2, X = cx - bw / 2, y1, y2, col, lab;
-      var tcol;
-      /* [28 nov 2026] il "Valore finale" non è più blu notte (stonava con le
-         card chiare del resto del report): ora è lo stesso blu del brand, e
-         i totali intermedi ("Base OMI"/"Valore OMI") sono un azzurro
-         chiaro invece di un grigio acciaio, in coerenza con la cartina. */
-      if(st.tipo === 'tot'){ y1 = y(st.v); y2 = y(lo); col = st.chiaro ? '#DBEAFE' : RP.oro; tcol = st.chiaro ? RP.navy : RP.oro; lab = eurK(st.v); }
-      else if(st.corpo){ y1 = y(st.a); y2 = y(st.da); col = RP.verde; tcol = col; lab = '+' + eurK(st.a - st.da); }
-      else { y1 = y(Math.max(st.da, st.a)); y2 = y(Math.min(st.da, st.a)); col = st.p > 0 ? RP.verde : RP.rosso; tcol = col; lab = (st.p > 0 ? '+' : '') + nf(st.p, st.p % 1 ? 1 : 0) + '%'; }
-      s += '<rect x="' + X + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(2, y2 - y1) + '" rx="3" fill="' + col + '"' + (st.tipo === 'tot' ? '' : ' opacity=".85"') + '/>'
-        + '<text x="' + cx + '" y="' + (y1 - 6) + '" font-size="10.5" font-weight="700" fill="' + tcol + '" text-anchor="middle">' + lab + '</text>'
-        + '<text x="' + cx + '" y="' + (H - 30) + '" font-size="9.5" fill="' + RP.ardesia + '" text-anchor="middle">' + sx(st.et) + '</text>';
-      if(i < step.length - 1){
-        var ny = st.tipo === 'tot' ? y(st.v) : y(st.a);
-        s += '<line x1="' + (X + bw) + '" y1="' + ny + '" x2="' + (X + passo) + '" y2="' + ny + '" stroke="' + RP.grigio + '" stroke-dasharray="3 3"/>';
-      }
+      var cx = px(i), cy = y(valoreDi(st)), tot = st.tipo === 'tot', lab, col;
+      if(tot){ lab = eurK(st.v); col = st.finale ? RP.oro : RP.ardesia; }
+      else if(st.corpo){ lab = '+' + eurK(st.a - st.da); col = RP.verde; }
+      else { lab = (st.p > 0 ? '+' : '') + nf(st.p, st.p % 1 ? 1 : 0) + '%'; col = st.p > 0 ? RP.verde : RP.rosso; }
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (st.finale ? 6 : tot ? 5 : 4) + '" fill="' + (tot ? col : col) + '" stroke="#fff" stroke-width="' + (st.finale ? 2.5 : 1.6) + '"/>'
+        + '<text x="' + cx + '" y="' + (cy - 10) + '" font-size="' + (tot ? 11 : 9.5) + '" font-weight="' + (tot ? 800 : 700) + '" fill="' + col + '" text-anchor="' + ancora(i) + '">' + lab + '</text>'
+        + '<text x="' + cx + '" y="' + (H - 26) + '" font-size="9" fill="' + RP.ardesia + '" text-anchor="' + ancora(i) + '">' + sx(st.et) + '</text>';
     });
     s += '<text x="' + P + '" y="' + (H - 8) + '" font-size="9" fill="' + RP.grigio + '">L\'asse parte da ' + eurK(lo) + ' per rendere leggibili le correzioni.</text>';
     return s + '</svg>';
@@ -74895,10 +74894,16 @@ try{
       + '.vfoot{margin-top:8mm;padding-top:3mm;display:flex;justify-content:space-between;font-size:7.3pt;color:' + RP.grigio + ';border-top:1px solid ' + RP.chiaro + ';letter-spacing:.03em}'
       + '.vfoot b{color:' + RP.navy + '}'
       /* riga di statistiche: card chiare con bordo, numero blu — usata ovunque (OMI, popolazione, valutazione, APE) */
+      /* [28 nov 2026] Enzo: la card di mezzo (il dato più importante delle
+         tre: valore centrale, vendita massima, famiglie...) risalta su un
+         blocco blu pieno, le altre due restano chiare come prima. */
       + '.vstat3{display:grid;gap:3mm;margin:3mm 0 4mm}'
       + '.vstat3>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-left:3px solid ' + RP.oro + ';border-radius:8px;padding:3.5mm 4.5mm}'
       + '.vstat3 .e{font-size:7.3pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
       + '.vstat3 .v{font-size:14.5pt;font-weight:800;margin-top:1.5mm;color:' + RP.navy + '}'
+      + '.vstat3[style*="repeat(3"]>div:nth-child(2){background:' + RP.oro + ';border-color:' + RP.oro + '}'
+      + '.vstat3[style*="repeat(3"]>div:nth-child(2) .e{color:#BFDBFE}'
+      + '.vstat3[style*="repeat(3"]>div:nth-child(2) .v{color:#fff}'
       + '.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:3mm 0}'
       + '.kpi>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:3mm 3.5mm}'
       + '.kpi .e{font-size:6.8pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
