@@ -74646,8 +74646,12 @@ try{
     step.forEach(function(st, i){
       var cx = P + passo * i + passo / 2, X = cx - bw / 2, y1, y2, col, lab;
       var tcol;
-      if(st.tipo === 'tot'){ y1 = y(st.v); y2 = y(lo); col = st.chiaro ? '#B8C4D3' : RP.navy; tcol = st.chiaro ? RP.ardesia : col; lab = eurK(st.v); }
-      else if(st.corpo){ y1 = y(st.a); y2 = y(st.da); col = RP.oro; tcol = col; lab = '+' + eurK(st.a - st.da); }
+      /* [28 nov 2026] il "Valore finale" non è più blu notte (stonava con le
+         card chiare del resto del report): ora è lo stesso blu del brand, e
+         i totali intermedi ("Base OMI"/"Valore OMI") sono un azzurro
+         chiaro invece di un grigio acciaio, in coerenza con la cartina. */
+      if(st.tipo === 'tot'){ y1 = y(st.v); y2 = y(lo); col = st.chiaro ? '#DBEAFE' : RP.oro; tcol = st.chiaro ? RP.navy : RP.oro; lab = eurK(st.v); }
+      else if(st.corpo){ y1 = y(st.a); y2 = y(st.da); col = RP.verde; tcol = col; lab = '+' + eurK(st.a - st.da); }
       else { y1 = y(Math.max(st.da, st.a)); y2 = y(Math.min(st.da, st.a)); col = st.p > 0 ? RP.verde : RP.rosso; tcol = col; lab = (st.p > 0 ? '+' : '') + nf(st.p, st.p % 1 ? 1 : 0) + '%'; }
       s += '<rect x="' + X + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(2, y2 - y1) + '" rx="3" fill="' + col + '"' + (st.tipo === 'tot' ? '' : ' opacity=".85"') + '/>'
         + '<text x="' + cx + '" y="' + (y1 - 6) + '" font-size="10.5" font-weight="700" fill="' + tcol + '" text-anchor="middle">' + lab + '</text>'
@@ -74743,16 +74747,12 @@ try{
     var sc = Math.min((W - 2 * pad) / gw, (H - 2 * pad) / gh);
     var ox = (W - gw * sc) / 2, oy = (H - gh * sc) / 2;
     var px = function(lon){ return ox + (lon - bb[0]) * k * sc; }, py = function(lat){ return oy + (bb[3] - lat) * sc; };
-    /* [28 nov 2026] Enzo: la cartina era troppo piatta (un blob blu notte su
-       grigi spenti). Ora ogni fascia OMI ha un colore diverso (invece di
-       sfumature di grigio tutte simili), la zona dell'immobile risalta in
-       blu con un'ombra leggera, e il punto dell'immobile è un segnaposto a
-       goccia invece di un pallino. */
-    var TINTA = {B:'#FDE68A', C:'#A7F3D0', D:'#BFDBFE', E:'#FBCFE8', R:'#E2E8F0'};
-    var TESTO_TINTA = {B:'#92400E', C:'#065F46', D:'#1E3A8A', E:'#9D174D', R:'#334155'};
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">'
-      + '<defs><filter id="mappaOmbra" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="' + RP.oro + '" flood-opacity=".35"/></filter></defs>'
-      + '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#FAFBFC"/>';
+    /* [28 nov 2026] Enzo ha chiesto indietro l'impostazione originale (forme
+       reali del comune, pallino semplice), ma con colori più vivi: niente
+       più grigi freddi per le fasce, e la zona dell'immobile in blu pieno
+       invece che blu notte — senza ombre o segnaposto a goccia aggiunti. */
+    var TINTA = {B:'#F59E0B', C:'#10B981', D:'#38BDF8', E:'#EC4899', R:'#CBD5E1'};
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">';
     var etichette = '';
     Object.keys(c.z).forEach(function(zk){
       var z = c.z[zk]; if(!z.g) return;
@@ -74764,23 +74764,19 @@ try{
         }
         d += 'Z';
       });
-      s += '<path d="' + d + '" fill-rule="evenodd" fill="' + (mia ? RP.oro : (TINTA[z.f] || '#E2E8F0')) + '"'
-        + (mia ? ' filter="url(#mappaOmbra)"' : '') + ' stroke="#fff" stroke-width="1.6"/>';
+      s += '<path d="' + d + '" fill-rule="evenodd" fill="' + (mia ? RP.oro : (TINTA[z.f] || '#CBD5E1')) + '" fill-opacity="' + (mia ? '.9' : '1') + '" stroke="#fff" stroke-width="1.2"/>';
       if(n){
         /* l'etichetta va nel punto medio del primo anello (il più grande di solito) */
         var g0 = z.g[0], ax = 0, ay = 0; for(var j = 0; j < g0.length; j += 2){ ax += g0[j]; ay += g0[j+1]; }
         ax /= g0.length / 2; ay /= g0.length / 2;
         if(ax < bb[0] || ax > bb[2] || ay < bb[1] || ay > bb[3]) return;
-        etichette += '<text x="' + px(ax) + '" y="' + py(ay) + '" font-size="11" font-weight="800" fill="' + (mia ? '#fff' : (TESTO_TINTA[z.f] || RP.ardesia)) + '" text-anchor="middle">' + sx(zk) + '</text>';
+        etichette += '<text x="' + px(ax) + '" y="' + py(ay) + '" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">' + sx(zk) + '</text>';
       }
     });
     s += etichette;
     if(r.lat && r.lng && r.lng >= bb[0] && r.lng <= bb[2] && r.lat >= bb[1] && r.lat <= bb[3]){
       var X = px(r.lng), Y = py(r.lat);
-      /* segnaposto a goccia: più leggibile di un pallino su uno sfondo ora colorato */
-      s += '<path d="M' + X + ' ' + (Y + 13) + ' C ' + (X - 9) + ' ' + (Y + 2) + ', ' + (X - 9) + ' ' + (Y - 9) + ', ' + X + ' ' + (Y - 9)
-        + ' C ' + (X + 9) + ' ' + (Y - 9) + ', ' + (X + 9) + ' ' + (Y + 2) + ', ' + X + ' ' + (Y + 13) + ' Z" fill="' + RP.rosso + '" stroke="#fff" stroke-width="1.8"/>'
-        + '<circle cx="' + X + '" cy="' + (Y - 3) + '" r="3.2" fill="#fff"/>';
+      s += '<circle cx="' + X + '" cy="' + Y + '" r="11" fill="' + RP.rosso + '" opacity=".35"/><circle cx="' + X + '" cy="' + Y + '" r="5.5" fill="' + RP.rosso + '" stroke="#fff" stroke-width="2"/>';
     }
     return s + '</svg>';
   }
@@ -74945,17 +74941,17 @@ try{
          spostano lì, allineati a destra, invece di stare sopra al disegno. */
       + '.vcop .vtop{padding:9mm 16mm 0}'
       + '.vcop .vtop-in{margin-left:auto;max-width:100mm;text-align:right}'
-      + '.vcop .chip-loghi{display:flex;gap:4mm;align-items:center;justify-content:flex-end;margin-bottom:5mm}'
-      + '.vcop .chip-loghi img{height:9mm;max-width:38mm;object-fit:contain}'
-      + '.vcop .chip-loghi b{font-size:9pt;font-weight:800;letter-spacing:.08em;color:' + RP.navy + '}'
+      + '.vcop .chip-loghi{display:flex;gap:5mm;align-items:center;justify-content:flex-end;margin-bottom:5mm}'
+      + '.vcop .chip-loghi img{height:12mm;max-width:46mm;object-fit:contain}'
+      + '.vcop .chip-loghi b{font-size:10pt;font-weight:800;letter-spacing:.08em;color:' + RP.navy + '}'
       + '.vcop .occhiello{padding:0}'
       + '.vcop h1{padding:0;color:' + RP.navy + ';font-size:22pt;margin:2mm 0 3mm;letter-spacing:-.01em}'
       + '.vcop .riga-ind{background:rgba(255,255,255,.88);border:1px solid ' + RP.chiaro + ';border-right:3px solid ' + RP.oro + ';border-radius:8px;padding:2.2mm 4mm;font-size:10.5pt;color:' + RP.ardesia + ';display:inline-block;text-align:left}'
-      + '.vcop .vbottom{position:absolute;left:0;right:0;bottom:0;padding:7mm 16mm 9mm;background:linear-gradient(0deg,rgba(255,255,255,.92) 55%,rgba(255,255,255,0))}'
-      + '.vcop .vbottom .meta{display:flex;flex-wrap:wrap;gap:8mm;margin-bottom:2mm}'
-      + '.vcop .vbottom .meta b{display:block;font-size:6.8pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:' + RP.grigio + '}'
-      + '.vcop .vbottom .meta span{font-size:9.5pt;color:' + RP.navy + ';font-weight:600}'
-      + '.vcop .vbottom .tag{font-size:7.8pt;color:' + RP.grigio + '}'
+      + '.vcop .vbottom{position:absolute;left:0;right:0;bottom:0;padding:8mm 16mm 10mm;background:linear-gradient(0deg,rgba(255,255,255,.92) 55%,rgba(255,255,255,0));text-align:center}'
+      + '.vcop .vbottom .meta{display:flex;flex-wrap:wrap;justify-content:center;gap:9mm;margin-bottom:3mm}'
+      + '.vcop .vbottom .meta b{display:block;font-size:7.5pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:' + RP.grigio + '}'
+      + '.vcop .vbottom .meta span{font-size:11pt;color:' + RP.navy + ';font-weight:600}'
+      + '.vcop .vbottom .tag{font-size:9pt;color:' + RP.grigio + '}'
       /* chiusura: chiara, con una fascia blu sottile invece della pagina intera a fondo blu notte */
       + '.vclose-cta{background:' + RP.navy + ';color:#fff;border-radius:10px;padding:6mm 7mm;margin:0 0 5mm}'
       + '.vclose-cta h2{color:#fff;margin:0 0 2mm;font-size:13pt}'
