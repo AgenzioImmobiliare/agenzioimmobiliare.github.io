@@ -73780,7 +73780,19 @@ try{
     var R = regole(), a = VL.annEdit ? (arr('valAnnunci').find(function(x){ return x && x.id === VL.annEdit; }) || {}) : {};
     var dl = '<datalist id="vl-comuni2">' + elencoComuni().map(function(c){ return '<option value="' + E(c.n.charAt(0) + c.n.slice(1).toLowerCase()) + '">'; }).join('') + '</datalist>';
     var f = function(id, val, ph, extra){ return '<input id="vl-a-' + id + '" value="' + E(val == null ? '' : val) + '" placeholder="' + E(ph || '') + '" ' + (extra || '') + '>'; };
-    var form = '<div class="vl-g">'
+    /* [28 nov 2026] come l'"Importa da documenti" degli Allegati: Enzo carica
+       lo screenshot di una card annuncio (di un portale o del sito di
+       un'altra agenzia) e l'AI precompila i campi qui sotto — solo quelli
+       ancora vuoti, mai un dato inventato se lo screenshot non lo mostra. */
+    var vi2stato = '<div id="vl-a-vi-stato" style="font-size:0.8rem;margin-top:6px"></div>';
+    var importaScreenshot = '<div style="border:2px dashed var(--border);border-radius:10px;padding:10px 12px;margin:0 16px 10px;text-align:center">'
+      + '<input type="file" id="vl-a-vi-input" accept="image/*" style="display:none" onchange="vlAnnLeggiScreenshot(this.files)">'
+      + '<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById(\'vl-a-vi-input\').click()">'
+      +   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>'
+      +   'Leggi da screenshot</button>'
+      + '<div class="vl-k" style="margin-top:4px">carica lo screenshot della card (es. da Youdomus, immobiliare.it o il sito di un\'altra agenzia): precompila i campi vuoti qui sotto</div>'
+      + vi2stato + '</div>';
+    var form = importaScreenshot + '<div class="vl-g">'
       + campo('Link dell\'annuncio', f('link', a.link, 'https://www.immobiliare.it/annunci/…'), 'l2')
       + campo('Portale', '<select id="vl-a-portale">' + PORTALI.map(function(p){ return opt(p, p, a.portale || 'Immobiliare.it'); }).join('') + '</select>', 'st')
       + campo('Data', '<input id="vl-a-data" type="date" value="' + E(a.data || oggiISO()) + '">', 'st')
@@ -73829,6 +73841,75 @@ try{
     if(VL.cur) aggiornaComps(VL.cur);
     avvisa(nuovo ? 'Annuncio aggiunto: ora è tra i comparabili' : 'Annuncio aggiornato');
     disegna();
+  };
+  /* [28 nov 2026] legge lo screenshot di una card annuncio e precompila i
+     campi vuoti del modulo "Nuovo annuncio": stesso spirito di viLeggi()
+     (Importa da documenti negli Allegati) — scrive solo nei campi ancora
+     vuoti, mai un dato inventato se lo screenshot non lo mostra chiaramente. */
+  function viAnnPromptEstrazione(){
+    return 'Leggi lo screenshot di un annuncio immobiliare (card di un portale come immobiliare.it/Youdomus, o del sito di un\'agenzia). '
+      + 'Rispondi ESCLUSIVAMENTE con un oggetto JSON valido: nessun testo prima o dopo, nessun blocco di codice con i backtick. '
+      + 'Usa ESATTAMENTE questa struttura, con stringa vuota "" per ogni dato che NON trovi o di cui non sei certo — non inventare mai un numero o un indirizzo:\n'
+      + '{"comune":"","indirizzo":"","tipologia":"","mq":"","prezzo":"","piano":"","note":""}\n'
+      + 'Regole: "mq" e "prezzo" solo il numero (es. "110", "135000"), senza simboli. '
+      + '"tipologia" solo se corrisponde chiaramente a una di queste: ' + TIPI.join(', ') + ' — altrimenti lascia vuoto. '
+      + '"piano" così come scritto nell\'annuncio (es. "3" o "3° senza ascensore"). '
+      + '"note" un riassunto breve su una riga sola di locali, bagni, balcone, arredato, ascensore e altri dettagli visibili nella card.';
+  }
+  window.vlAnnLeggiScreenshot = function(files){
+    var f = files && files[0]; if(!f) return;
+    var stato = document.getElementById('vl-a-vi-stato');
+    if(f.size > MAX_FILE_MB_VI * 1024 * 1024){
+      if(stato){ stato.style.color = '#DC2626'; stato.textContent = 'File troppo grande (max ' + MAX_FILE_MB_VI + ' MB)'; }
+      return;
+    }
+    if(typeof callClaude !== 'function'){
+      if(stato){ stato.style.color = '#DC2626'; stato.textContent = 'Funzione AI non disponibile: verifica l\'indirizzo del Worker nelle Impostazioni AI.'; }
+      return;
+    }
+    if(stato){ stato.style.color = '#7C3AED'; stato.textContent = 'Lettura dello screenshot in corso…'; }
+    var reader = new FileReader();
+    reader.onload = function(e){
+      var b64 = String(e.target.result).split(',')[1];
+      var mime = f.type || 'image/jpeg';
+      var content = [
+        { type:'text', text:viAnnPromptEstrazione() },
+        { type:'image', source:{ type:'base64', media_type:mime, data:b64 } },
+        { type:'text', text:'Rispondi ORA solo con il JSON richiesto.' }
+      ];
+      callClaude({ model:'claude-sonnet-4-6', max_tokens:500, messages:[{ role:'user', content:content }] })
+        .then(function(data){
+          var txt = ''; try{ txt = (data.content || []).map(function(b){ return b.text || ''; }).join('').trim(); }catch(e2){}
+          var j = _aiEstraiJson(txt);
+          if(!j){
+            if(stato){ stato.style.color = '#DC2626'; stato.textContent = 'Non ho letto dati chiari dallo screenshot. Riprova o scrivi i campi a mano.'; }
+            return;
+          }
+          var scritto = 0;
+          var metti = function(id, val){
+            if(!val) return;
+            var el = document.getElementById('vl-a-' + id);
+            if(el && !String(el.value || '').trim()){ el.value = val; scritto++; }
+          };
+          metti('comune', j.comune ? String(j.comune).trim() : '');
+          metti('indirizzo', j.indirizzo ? String(j.indirizzo).trim() : '');
+          if(j.tipologia && TIPI.indexOf(j.tipologia) >= 0){
+            /* il <select> ha sempre un valore (parte da "Appartamento"): qui non
+               c'è un vero "campo vuoto" da rispettare come per gli altri input */
+            var selTipo = document.getElementById('vl-a-tipo');
+            if(selTipo){ selTipo.value = j.tipologia; scritto++; }
+          }
+          if(j.mq){ var mqN = num(j.mq); if(mqN > 0) metti('mq', String(mqN)); }
+          if(j.prezzo){ var prN = num(j.prezzo); if(prN > 0) metti('prezzo', nf(prN)); }
+          metti('piano', j.piano ? String(j.piano).trim() : '');
+          metti('note', j.note ? String(j.note).trim() : '');
+          if(stato){ stato.style.color = '#15803D'; stato.textContent = scritto ? ('Precompilati ' + scritto + ' campi: controllali prima di salvare.') : 'Letto, ma i campi erano già compilati.'; }
+        })
+        .catch(function(){
+          if(stato){ stato.style.color = '#DC2626'; stato.textContent = 'Lettura non riuscita: riprova.'; }
+        });
+    };
+    reader.readAsDataURL(f);
   };
   window.vlAnnModifica = function(id){ VL.annEdit = id; disegna(); var c = document.querySelector('#vl-pag .gx-corpo'); if(c) c.scrollTop = 0; };
   window.vlAnnAnnulla = function(){ VL.annEdit = null; disegna(); };
