@@ -72267,6 +72267,7 @@ try{
       var c = codDaNome(a.comune);
       out.push({fonte:'annuncio', rif:a.id, ref:'', descr:(a.tipo || 'Annuncio') + ' · ' + (a.indirizzo || a.zona || a.portale || ''),
         comune:a.comune || '', codCom:c, tipo:a.tipo || '', data:a.data || '', mq:mq, prezzo:prezzo, link:a.link || '',
+        screenshotUrl:a.screenshotUrl || '',
         sconto:R.scontoAnnunci, adj:0, on: !!(cod && c === cod && gruppoTipo(a.tipo) === gt)});
     });
     /* [10 ott] atti AdE: valgono per la loro zona OMI (servono i dati OMI letti) */
@@ -72890,6 +72891,12 @@ try{
   ];
   var VI_ALLEG_VOCE = { visura:'Visura catastale', planimetria:'Planimetria catastale', ape:'APE' };
   var _viDocs = [];  /* { nome, tipo, mime, b64, size } */
+  /* [28 nov 2026] screenshot di un annuncio concorrente, in attesa di essere
+     salvato con l'annuncio (sezione Comparabili): perId lega il file al
+     modulo aperto (nuovo = null, o l'id dell'annuncio in modifica), così un
+     upload non finisce per sbaglio su un annuncio diverso se Enzo cambia
+     scheda senza salvare. */
+  var _annScreenshot = null;  /* { nome, mime, b64, perId } */
 
   function renderImportaDocumenti(v){
     var corpo = '<div style="border:2px dashed var(--border);border-radius:12px;padding:16px;text-align:center;margin-bottom:12px">'
@@ -73785,13 +73792,23 @@ try{
        un'altra agenzia) e l'AI precompila i campi qui sotto — solo quelli
        ancora vuoti, mai un dato inventato se lo screenshot non lo mostra. */
     var vi2stato = '<div id="vl-a-vi-stato" style="font-size:0.8rem;margin-top:6px"></div>';
+    /* [28 nov 2026] lo screenshot resta allegato all'annuncio (salvato su
+       Storage quando si clicca "Aggiungi/Salva") e compare, tale e quale,
+       nella pagina Comparabili del report — non solo i dati estratti. */
+    var annPendente = (_annScreenshot && _annScreenshot.perId === (VL.annEdit || null)) ? _annScreenshot : null;
+    var screenshotEsistente = annPendente ? '' : (a.screenshotUrl || '');
+    var vi2anteprima = '<div id="vl-a-vi-anteprima">' + (annPendente
+        ? '<img src="data:' + E(annPendente.mime) + ';base64,' + annPendente.b64 + '" alt="" style="max-width:160px;max-height:120px;border-radius:8px;border:1px solid var(--border);margin-top:8px">'
+        : (screenshotEsistente
+            ? '<img src="' + E(screenshotEsistente) + '" alt="" style="max-width:160px;max-height:120px;border-radius:8px;border:1px solid var(--border);margin-top:8px">'
+            : '')) + '</div>';
     var importaScreenshot = '<div style="border:2px dashed var(--border);border-radius:10px;padding:10px 12px;margin:0 16px 10px;text-align:center">'
       + '<input type="file" id="vl-a-vi-input" accept="image/*" style="display:none" onchange="vlAnnLeggiScreenshot(this.files)">'
       + '<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById(\'vl-a-vi-input\').click()">'
       +   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>'
-      +   'Leggi da screenshot</button>'
-      + '<div class="vl-k" style="margin-top:4px">carica lo screenshot della card (es. da Youdomus, immobiliare.it o il sito di un\'altra agenzia): precompila i campi vuoti qui sotto</div>'
-      + vi2stato + '</div>';
+      +   ((screenshotEsistente || annPendente) ? 'Sostituisci screenshot' : 'Leggi da screenshot') + '</button>'
+      + '<div class="vl-k" style="margin-top:4px">carica lo screenshot della card (es. da Youdomus, immobiliare.it o il sito di un\'altra agenzia): precompila i campi vuoti qui sotto e resta allegato, tale e quale, anche nel report</div>'
+      + vi2stato + vi2anteprima + '</div>';
     var form = importaScreenshot + '<div class="vl-g">'
       + campo('Link dell\'annuncio', f('link', a.link, 'https://www.immobiliare.it/annunci/…'), 'l2')
       + campo('Portale', '<select id="vl-a-portale">' + PORTALI.map(function(p){ return opt(p, p, a.portale || 'Immobiliare.it'); }).join('') + '</select>', 'st')
@@ -73833,14 +73850,40 @@ try{
     var mq = num(valA('mq')), prezzo = num(valA('prezzo'));
     if(!valA('comune') || !mq || !prezzo){ avvisa('Servono almeno comune, m² e prezzo', 'warning'); return; }
     var L = arr('valAnnunci'), a = VL.annEdit ? L.find(function(x){ return x && x.id === VL.annEdit; }) : null;
+    var idPrima = VL.annEdit || null;
     if(!a){ a = {id:nuovoId('ann'), creato:new Date().toISOString()}; L.push(a); }
     ['link','portale','data','comune','indirizzo','tipo','piano','condizioni','note'].forEach(function(k){ a[k] = valA(k); });
     a.mq = mq; a.prezzo = prezzo; a._modificata = Date.now();
-    salva();
-    var nuovo = !VL.annEdit; VL.annEdit = null;
-    if(VL.cur) aggiornaComps(VL.cur);
-    avvisa(nuovo ? 'Annuncio aggiunto: ora è tra i comparabili' : 'Annuncio aggiornato');
-    disegna();
+    var nuovo = !VL.annEdit;
+    var finisci = function(){
+      salva();
+      VL.annEdit = null;
+      if(VL.cur) aggiornaComps(VL.cur);
+      avvisa(nuovo ? 'Annuncio aggiunto: ora è tra i comparabili' : 'Annuncio aggiornato');
+      disegna();
+    };
+    /* [28 nov 2026] se c'è uno screenshot in attesa per QUESTO modulo (nuovo
+       o in modifica), va su Storage solo ora: prima non c'era ancora un id
+       stabile per la cartella. Se l'archivio online non risponde, l'annuncio
+       si salva comunque: lo screenshot resta solo da ricaricare dopo. */
+    if(_annScreenshot && _annScreenshot.perId === idPrima && window._storageReady && window._storage){
+      var uid = ''; try{ uid = (typeof window._currentUserId === 'function') ? window._currentUserId() : ''; }catch(e){}
+      if(!uid){ finisci(); return; }
+      var est = (/\.([a-z0-9]{2,4})$/i.exec(_annScreenshot.nome) || [0, 'jpg'])[1].toLowerCase();
+      var percorso = 'users/' + uid + '/valutazioni/annunci/' + a.id + '_' + Date.now() + '.' + est;
+      var vecchioUrl = a.screenshotUrl;
+      window._storage.ref().child(percorso).putString(_annScreenshot.b64, 'base64', {contentType:_annScreenshot.mime})
+        .then(function(s){ return s.ref.getDownloadURL(); })
+        .then(function(url){
+          a.screenshotUrl = url; a.screenshotPercorso = percorso;
+          if(vecchioUrl){ try{ window._storage.refFromURL(vecchioUrl).delete().catch(function(){}); }catch(e2){} }
+          _annScreenshot = null;
+          finisci();
+        })
+        .catch(function(){ avvisa('Annuncio salvato, ma lo screenshot non è stato caricato: riprova a caricarlo', 'warning'); finisci(); });
+    } else {
+      finisci();
+    }
   };
   /* [28 nov 2026] legge lo screenshot di una card annuncio e precompila i
      campi vuoti del modulo "Nuovo annuncio": stesso spirito di viLeggi()
@@ -73872,6 +73915,12 @@ try{
     reader.onload = function(e){
       var b64 = String(e.target.result).split(',')[1];
       var mime = f.type || 'image/jpeg';
+      /* lo screenshot si tiene subito in memoria (e si vede in anteprima):
+         resta allegato all'annuncio quando viene salvato, indipendentemente
+         dal fatto che l'AI riesca o no a leggerne i dati. */
+      _annScreenshot = { nome:f.name, mime:mime, b64:b64, perId:VL.annEdit || null };
+      var anteprima = document.getElementById('vl-a-vi-anteprima');
+      if(anteprima) anteprima.innerHTML = '<img src="data:' + mime + ';base64,' + b64 + '" alt="" style="max-width:160px;max-height:120px;border-radius:8px;border:1px solid var(--border);margin-top:8px">';
       var content = [
         { type:'text', text:viAnnPromptEstrazione() },
         { type:'image', source:{ type:'base64', media_type:mime, data:b64 } },
@@ -74694,8 +74743,16 @@ try{
     var sc = Math.min((W - 2 * pad) / gw, (H - 2 * pad) / gh);
     var ox = (W - gw * sc) / 2, oy = (H - gh * sc) / 2;
     var px = function(lon){ return ox + (lon - bb[0]) * k * sc; }, py = function(lat){ return oy + (bb[3] - lat) * sc; };
-    var TINTA = {B:'#CBD5E1', C:'#D9E1EA', D:'#E4EAF1', E:'#EDF1F6', R:'#F4F6F9'};   /* [17 ott 2026] grigi freddi, non piu' beige */
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">';
+    /* [28 nov 2026] Enzo: la cartina era troppo piatta (un blob blu notte su
+       grigi spenti). Ora ogni fascia OMI ha un colore diverso (invece di
+       sfumature di grigio tutte simili), la zona dell'immobile risalta in
+       blu con un'ombra leggera, e il punto dell'immobile è un segnaposto a
+       goccia invece di un pallino. */
+    var TINTA = {B:'#FDE68A', C:'#A7F3D0', D:'#BFDBFE', E:'#FBCFE8', R:'#E2E8F0'};
+    var TESTO_TINTA = {B:'#92400E', C:'#065F46', D:'#1E3A8A', E:'#9D174D', R:'#334155'};
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">'
+      + '<defs><filter id="mappaOmbra" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="' + RP.oro + '" flood-opacity=".35"/></filter></defs>'
+      + '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#FAFBFC"/>';
     var etichette = '';
     Object.keys(c.z).forEach(function(zk){
       var z = c.z[zk]; if(!z.g) return;
@@ -74707,19 +74764,23 @@ try{
         }
         d += 'Z';
       });
-      s += '<path d="' + d + '" fill-rule="evenodd" fill="' + (mia ? RP.navy : (TINTA[z.f] || '#EEE')) + '" fill-opacity="' + (mia ? '.85' : '1') + '" stroke="#fff" stroke-width="1.2"/>';
+      s += '<path d="' + d + '" fill-rule="evenodd" fill="' + (mia ? RP.oro : (TINTA[z.f] || '#E2E8F0')) + '"'
+        + (mia ? ' filter="url(#mappaOmbra)"' : '') + ' stroke="#fff" stroke-width="1.6"/>';
       if(n){
         /* l'etichetta va nel punto medio del primo anello (il più grande di solito) */
         var g0 = z.g[0], ax = 0, ay = 0; for(var j = 0; j < g0.length; j += 2){ ax += g0[j]; ay += g0[j+1]; }
         ax /= g0.length / 2; ay /= g0.length / 2;
         if(ax < bb[0] || ax > bb[2] || ay < bb[1] || ay > bb[3]) return;
-        etichette += '<text x="' + px(ax) + '" y="' + py(ay) + '" font-size="11" font-weight="800" fill="' + (mia ? '#fff' : RP.ardesia) + '" text-anchor="middle">' + sx(zk) + '</text>';
+        etichette += '<text x="' + px(ax) + '" y="' + py(ay) + '" font-size="11" font-weight="800" fill="' + (mia ? '#fff' : (TESTO_TINTA[z.f] || RP.ardesia)) + '" text-anchor="middle">' + sx(zk) + '</text>';
       }
     });
     s += etichette;
     if(r.lat && r.lng && r.lng >= bb[0] && r.lng <= bb[2] && r.lat >= bb[1] && r.lat <= bb[3]){
       var X = px(r.lng), Y = py(r.lat);
-      s += '<circle cx="' + X + '" cy="' + Y + '" r="11" fill="' + RP.oro + '" opacity=".35"/><circle cx="' + X + '" cy="' + Y + '" r="5.5" fill="' + RP.oro + '" stroke="#fff" stroke-width="2"/>';
+      /* segnaposto a goccia: più leggibile di un pallino su uno sfondo ora colorato */
+      s += '<path d="M' + X + ' ' + (Y + 13) + ' C ' + (X - 9) + ' ' + (Y + 2) + ', ' + (X - 9) + ' ' + (Y - 9) + ', ' + X + ' ' + (Y - 9)
+        + ' C ' + (X + 9) + ' ' + (Y - 9) + ', ' + (X + 9) + ' ' + (Y + 2) + ', ' + X + ' ' + (Y + 13) + ' Z" fill="' + RP.rosso + '" stroke="#fff" stroke-width="1.8"/>'
+        + '<circle cx="' + X + '" cy="' + (Y - 3) + '" r="3.2" fill="#fff"/>';
     }
     return s + '</svg>';
   }
@@ -74879,13 +74940,17 @@ try{
          solo negli spazi bianchi veri dell'immagine, in alto e in fondo
          pagina. Niente prezzo in copertina. */
       + '.vcop{padding:0;position:relative;overflow:hidden;background-image:url(\'img/report-copertina.jpg\');background-size:cover;background-position:top center;background-repeat:no-repeat}'
+      /* [28 nov 2026] il lato destro dell'immagine è lo spazio bianco vero
+         (a sinistra ci passano la freccia e le barre): loghi e testo si
+         spostano lì, allineati a destra, invece di stare sopra al disegno. */
       + '.vcop .vtop{padding:9mm 16mm 0}'
-      + '.vcop .chip-loghi{display:flex;gap:4mm;align-items:center;margin-bottom:5mm}'
+      + '.vcop .vtop-in{margin-left:auto;max-width:100mm;text-align:right}'
+      + '.vcop .chip-loghi{display:flex;gap:4mm;align-items:center;justify-content:flex-end;margin-bottom:5mm}'
       + '.vcop .chip-loghi img{height:9mm;max-width:38mm;object-fit:contain}'
       + '.vcop .chip-loghi b{font-size:9pt;font-weight:800;letter-spacing:.08em;color:' + RP.navy + '}'
       + '.vcop .occhiello{padding:0}'
       + '.vcop h1{padding:0;color:' + RP.navy + ';font-size:22pt;margin:2mm 0 3mm;letter-spacing:-.01em}'
-      + '.vcop .riga-ind{background:rgba(255,255,255,.88);border:1px solid ' + RP.chiaro + ';border-left:3px solid ' + RP.oro + ';border-radius:8px;padding:2.2mm 4mm;font-size:10.5pt;color:' + RP.ardesia + ';display:inline-block}'
+      + '.vcop .riga-ind{background:rgba(255,255,255,.88);border:1px solid ' + RP.chiaro + ';border-right:3px solid ' + RP.oro + ';border-radius:8px;padding:2.2mm 4mm;font-size:10.5pt;color:' + RP.ardesia + ';display:inline-block;text-align:left}'
       + '.vcop .vbottom{position:absolute;left:0;right:0;bottom:0;padding:7mm 16mm 9mm;background:linear-gradient(0deg,rgba(255,255,255,.92) 55%,rgba(255,255,255,0))}'
       + '.vcop .vbottom .meta{display:flex;flex-wrap:wrap;gap:8mm;margin-bottom:2mm}'
       + '.vcop .vbottom .meta b{display:block;font-size:6.8pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:' + RP.grigio + '}'
@@ -74919,6 +74984,12 @@ try{
       + '.vfoto2{display:grid;grid-template-columns:1fr 1fr;gap:5mm}'
       + '.vfoto2 figure{margin:0}.vfoto2 img{width:100%;height:50mm;object-fit:cover;border-radius:8px;display:block}'
       + '.vfoto2 figcaption{font-size:8pt;color:' + RP.grigio + ';margin-top:1.5mm}'
+      /* [28 nov 2026] screenshot dei comparabili: tale e quale a come Enzo li
+         ha copiati (object-fit:contain, non ritagliati), con una didascalia */
+      + '.vscreens{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-top:4mm}'
+      + '.vscreens figure{margin:0;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:2mm;background:#fff}'
+      + '.vscreens img{width:100%;height:55mm;object-fit:contain;display:block}'
+      + '.vscreens figcaption{font-size:7.8pt;color:' + RP.grigio + ';margin-top:2mm;padding:0 1mm}'
       /* nota: niente riquadro vuoto quando non c'è nulla da scrivere */
       + '.vnota{border:1px solid ' + RP.chiaro + ';border-radius:8px;background:#FAFBFC;padding:4mm 5mm;white-space:pre-wrap;font-size:9.5pt}';
   }
@@ -74987,13 +75058,13 @@ try{
        ora compaiono entrambi insieme se ci sono entrambi (CapitalCasa + Frimm). */
     var chipLoghi = (m.logo ? '<img src="' + E(m.logo) + '" alt="">' : '') + (secondoLogo ? '<img src="' + E(secondoLogo) + '" alt="" style="margin-left:4mm">' : '');
     pagine.push('<section class="pag vcop">'
-      + '<div class="vtop">'
+      + '<div class="vtop"><div class="vtop-in">'
       + (chipLoghi ? '<div class="chip-loghi">' + chipLoghi + '</div>'
           : (m.soloImg ? '' : '<div class="chip-loghi"><b>' + sx(m.agenzia) + '</b></div>'))
       + '<div class="occhiello">Report di valutazione</div>'
       + '<h1>Valutazione immobiliare</h1>'
       + '<div class="riga-ind">' + sx([r.indirizzo, r.comune].filter(Boolean).join(' · ') || 'Indirizzo e comune') + '</div>'
-      + '</div>'
+      + '</div></div>'
       + '<div class="vbottom"><div class="meta">'
       + '<div><b>Predisposto per</b><span>' + sx(r.proprietario || '—') + '</span></div>'
       + '<div><b>Tipologia</b><span>' + sx(r.tipo || 'Immobile') + '</span></div>'
@@ -75097,12 +75168,23 @@ try{
             + '<td class="n">' + (num(x.sconto) ? '−' + nf(x.sconto) + '%' : '—') + '</td>'
             + '<td class="n">' + (num(x.adj) ? pct(x.adj) : '—') + '</td><td class="n"><b>€ ' + nf(x.eurMqCorr) + '</b></td></tr>';
         }).join('');
+        /* [28 nov 2026] gli screenshot dei comparabili letti da Enzo: la
+           stessa immagine della card, tale e quale a come l'ha copiata —
+           non una ricostruzione, solo quelli che hanno davvero uno screenshot */
+        var compScreens = m.comps.filter(function(x){ return x.screenshotUrl; });
+        var screensHtml = compScreens.length
+          ? '<div class="vscreens">' + compScreens.map(function(x){
+              return '<figure><img src="' + E(x.screenshotUrl) + '" alt="">'
+                + '<figcaption>' + sx(x.descr) + ' · ' + eur(x.prezzo) + '</figcaption></figure>';
+            }).join('') + '</div>'
+          : '';
         secComp = '<div class="sez"><h3 style="margin-top:0">Comparabili</h3>'
           + '<div class="riq">' + svgComparabili(m) + '</div>'
           + '<table><thead><tr><th>Fonte</th><th>Immobile</th><th class="n">m²</th><th class="n">Prezzo</th><th class="n">Trattativa</th><th class="n">Correz.</th><th class="n">€/m²</th></tr></thead><tbody>' + compRighe
           + '<tr class="tot"><td colspan="6">Media dei comparabili</td><td class="n">€ ' + nf(r.eurMqComp) + '</td></tr></tbody></table>'
           + '<p class="piccolo">Venduti: prezzo di rogito. Annunci: prezzo richiesto meno lo sconto trattativa. '
-          + (conAtti ? 'Atti AdE: prezzi dichiarati, fonte Agenzia delle Entrate, al netto del valore stimato di box e cantine. ' : '') + 'La correzione tiene conto delle differenze con il suo immobile.</p></div>';
+          + (conAtti ? 'Atti AdE: prezzi dichiarati, fonte Agenzia delle Entrate, al netto del valore stimato di box e cantine. ' : '') + 'La correzione tiene conto delle differenze con il suo immobile.</p>'
+          + screensHtml + '</div>';
       }
       if(haNt){
         var cl4 = ['fino a 50 m²', '50–85', '85–115', '115–145', 'oltre 145'];
