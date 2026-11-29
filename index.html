@@ -75314,8 +75314,11 @@ try{
       + '<div class="sv-c"><div class="ic">' + icoServ('trattativa') + '</div><div><b>Trattative coordinate</b><p>Ogni proposta passa da un solo canale: più facile confrontarle, negoziare con calma e scegliere quella giusta, senza pressioni incrociate.</p></div></div>'
       + '</div></div>';
 
+    /* [29 nov 2026] prima compariva solo per le valutazioni arrivate dal
+       modulo pubblico del sito (origine==='sito'): su richiesta di Enzo
+       ora è in ogni report, qualunque sia l'origine della valutazione. */
     var secVendere = '';
-    if(r.origine === 'sito'){
+    {
       var DOC = [
         ['Atto di provenienza', 'Il rogito con cui è stato comprato l\'immobile, oppure la dichiarazione di successione o l\'atto di donazione.'],
         ['Visura e planimetria catastale', 'Aggiornate e uguali allo stato reale: dal 2010 la conformità catastale è obbligatoria per il rogito.'],
