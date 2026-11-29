@@ -73521,7 +73521,7 @@ try{
         + 'Annunci e atti dell\'Agenzia delle Entrate: aggiungili nelle loro linguette. Senza comparabili il valore viene solo dall\'OMI.</div>';
     }
     h += '<div class="vl-tw"><table class="vl-t"><thead><tr><th></th><th>Fonte</th><th>Immobile</th><th class="n">m²</th><th class="n">Prezzo</th>'
-      + '<th class="n">Sconto</th><th class="n">€/m²</th><th class="n">Correz.</th><th class="n">€/m² corretto</th></tr></thead><tbody>';
+      + '<th class="n">Sconto</th><th class="n">€/m²</th><th class="n">Correz.</th><th class="n">€/m² corretto</th><th></th></tr></thead><tbody>';
     vis.forEach(function(i){
       var c = v.comps[i];
       var atto = c.fonte === 'atto';
@@ -73544,7 +73544,8 @@ try{
         + '<td class="n">' + (c.fonte === 'annuncio' ? '<input class="vl-in" value="' + E(String(c.sconto).replace('.', ',')) + '" inputmode="decimal" oninput="vlComp(' + i + ',\'sconto\',this.value)">%' : '—') + '</td>'
         + '<td class="n" id="vl-r-ce-' + i + '">' + nf(eurMqComp(c)) + '</td>'
         + '<td class="n"><input class="vl-in" value="' + E(c.adj ? String(c.adj).replace('.', ',') : '') + '" placeholder="0" inputmode="decimal" oninput="vlComp(' + i + ',\'adj\',this.value)">%</td>'
-        + '<td class="n" style="font-weight:700" id="vl-r-cc-' + i + '">' + nf(eurMqCorr(c)) + '</td></tr>';
+        + '<td class="n" style="font-weight:700" id="vl-r-cc-' + i + '">' + nf(eurMqCorr(c)) + '</td>'
+        + '<td><button type="button" class="gx-btn rosso" style="padding:5px" title="Togli questo comparabile da questa valutazione" onclick="vlCompVia(' + i + ')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg></button></td></tr>';
     });
     h += '</tbody></table></div>'
       + '<div class="vl-ris"><span>Media di <span id="vl-r-ncomp">' + r.nComp + (r.nComp === 1 ? ' comparabile' : ' comparabili') + '</span>: <span class="gx-num" id="vl-r-eurcomp">' + eur(r.eurMqComp) + '</span> al m²</span>'
@@ -73687,6 +73688,24 @@ try{
     if(campo === 'on'){ v.comps[i].on = !!val; v.comps[i].scelto = true; } else v.comps[i][campo] = num(val);
     ricalcola();
   };
+  /* [29 nov 2026] togliere del tutto una riga dai comparabili di QUESTA
+     valutazione (non solo escluderla dal calcolo con la spunta): serve
+     soprattutto per le righe "non più in archivio" (l'annuncio di origine
+     è stato cancellato, ma restava comunque in elenco per non perdere la
+     storia) — qui si può levarle di mezzo per davvero. Su un comparabile
+     ancora valido (annuncio/atto/venduto tuttora esistente) la riga può
+     ricomparire la prossima volta che la zona o il comune vengono
+     ricalcolati: per escluderlo in modo stabile dal calcolo si usa la
+     spunta, non questo pulsante. */
+  window.vlCompVia = function(i){
+    var v = VL.cur; if(!v || !v.comps[i]) return;
+    var c = v.comps[i];
+    conferma('Togliere "' + (c.descr || 'questo comparabile') + '" dai comparabili di questa valutazione?', 'Comparabili').then(function(ok){
+      if(!ok) return;
+      v.comps.splice(i, 1);
+      disegna();
+    });
+  };
   window.vlAltriComuni = function(on){ VL.altriComuni = !!on; disegna(); };
   window.vlRipristina = function(){ var v = VL.cur; if(!v) return; v.pesoOmi = null; v.valFinale = null; v.partenza = null; v.minimo = null; disegna(); };
 
@@ -73740,7 +73759,14 @@ try{
       rec.omi.fascia = rec.omiAI.fascia; rec.omi.tip = rec.omiAI.tip; rec.omi.sem = rec.omiAI.semestre || '';
     } else if(c) delete rec.omiAI;
     rec.omi.min = r.omiMin; rec.omi.max = r.omiMax; rec.omi.variazione = r.omiVar;
-    rec.comps = (rec.comps || []).filter(function(x){ return x.on && !x.escluso; }).map(function(x){ delete x.sparito; x.eurMq = Math.round(eurMqComp(x)); x.eurMqCorr = Math.round(eurMqCorr(x)); return x; });
+    /* [29 nov 2026] bug di Enzo: togliendo la spunta a un comparabile e
+       salvando, al rientro tornava spuntato. Il filtro teneva nel salvataggio
+       SOLO i comparabili con on:true: quelli smarcati sparivano del tutto da
+       rec.comps, quindi al riapoprire la valutazione aggiornaComps() non
+       trovava più la scelta fatta e ricalcolava on di nuovo da zero (true,
+       se l'annuncio combacia ancora con comune/tipologia). Ora si tiene
+       anche on:false, così la scelta di escluderlo resta. */
+    rec.comps = (rec.comps || []).filter(function(x){ return !x.escluso; }).map(function(x){ delete x.sparito; x.eurMq = Math.round(eurMqComp(x)); x.eurMqCorr = Math.round(eurMqCorr(x)); return x; });
     rec.supComm = r.supComm; rec.eurMqOmi = Math.round(r.eurMqOmi); rec.coeff = Math.round(r.coeff * 10000) / 10000;
     rec.valOmi = Math.round(r.valOmi); rec.eurMqComp = Math.round(r.eurMqComp); rec.valComp = Math.round(r.valComp);
     rec.pesoOmiUsato = r.pesoOmi; rec.valCalc = r.valCalc; rec.forchetta = [r.fMin, r.fMax];
