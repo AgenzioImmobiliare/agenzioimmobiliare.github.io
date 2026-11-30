@@ -83,6 +83,14 @@ section{padding:72px 0}
 .card .ic svg{width:22px;height:22px}
 .card h3{font-size:1.04rem;margin-bottom:6px}
 .card p{margin:0;font-size:.92rem;color:var(--muted)}
+/* [1 dic 2026] elenco dei servizi: righe compatte con icona e riga
+   divisoria, invece delle card a griglia (scelta di Enzo fra due bozze). */
+.rows{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.riga{display:flex;gap:14px;align-items:flex-start;padding:16px 4px;border-bottom:1px solid var(--line);break-inside:avoid}
+.riga .ic{width:38px;height:38px;border-radius:10px;background:var(--soft);border-left:3px solid var(--accent);display:flex;align-items:center;justify-content:center;flex:none;color:var(--brand)}
+.riga .ic svg{width:18px;height:18px}
+.riga h3{font-size:.98rem;margin-bottom:3px}
+.riga p{margin:0;font-size:.86rem;color:var(--muted);line-height:1.4}
 .passi{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:p}
 .passo{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 20px 70px;break-inside:avoid}
 .passo::before{counter-increment:p;content:counter(p);position:absolute;left:18px;top:18px;width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;font:800 1rem/36px "Plus Jakarta Sans";text-align:center}
@@ -112,7 +120,7 @@ footer{padding:28px 0 40px;font-size:.8rem;color:var(--muted);text-align:center;
   .contatti{grid-template-columns:1fr;padding:26px}
 }
 @media (max-width:560px){
-  .grid,.passi,.rec,.imp{grid-template-columns:1fr}
+  .grid,.passi,.rec,.imp,.rows{grid-template-columns:1fr}
   .chi{grid-template-columns:1fr}
   .chi .av{display:none}   /* sul telefono la foto c'e' gia' in alto */
   section{padding:52px 0}
@@ -137,9 +145,13 @@ footer{padding:28px 0 40px;font-size:.8rem;color:var(--muted);text-align:center;
   .chi .av{width:22mm;height:22mm;box-shadow:none}
   .chi p{font-size:10pt;margin:0}
   section{padding:4mm 0}
-  .card h3,.passo h3{font-size:10pt}
-  .card p,.passo p{font-size:8.5pt;line-height:1.4}
+  .card h3,.passo h3,.riga h3{font-size:10pt}
+  .card p,.passo p,.riga p{font-size:8.5pt;line-height:1.4}
   .rec,.imp,.contatti,#recensioni,#impegni{break-inside:avoid}
+  .rows{grid-template-columns:1fr 1fr;gap:0 6mm}
+  .riga{padding:3mm 0}
+  .riga .ic{width:7mm;height:7mm;border-radius:2mm}
+  .riga .ic svg{width:3.5mm;height:3.5mm}
   .sec-head{break-after:avoid}
   .alt{background:none}
   .sec-head{margin-bottom:5mm}
@@ -181,7 +193,7 @@ footer{padding:28px 0 40px;font-size:.8rem;color:var(--muted);text-align:center;
 
 <section id="servizi" class="alt"><div class="wrap">
   <div class="sec-head"><div class="eyebrow">I servizi</div><h2>Cosa faccio per vendere la tua casa</h2><p>Quello che faccio per te, dal primo giorno fino alle chiavi.</p></div>
-  <div class="grid" id="servLista"></div>
+  <div class="rows" id="servLista"></div>
 </div></section>
 
 <section id="metodo" hidden><div class="wrap">
@@ -281,7 +293,7 @@ footer{padding:28px 0 40px;font-size:.8rem;color:var(--muted);text-align:center;
     if(sez.chi !== false && s(P.chi)){ $('chiTesto').textContent = s(P.chi, 1500); $('chi').hidden = false; }
     /* servizi */
     var SL = (P.servizi || []).filter(function(x){ return x && s(x.t); });
-    $('servLista').innerHTML = SL.map(function(x){ return '<div class="card"><div class="ic">' + ico(x.k) + '</div><h3>' + e(s(x.t, 80)) + '</h3><p>' + e(s(x.s, 300)) + '</p></div>'; }).join('');
+    $('servLista').innerHTML = SL.map(function(x){ return '<div class="riga"><div class="ic">' + ico(x.k) + '</div><div><h3>' + e(s(x.t, 80)) + '</h3><p>' + e(s(x.s, 300)) + '</p></div></div>'; }).join('');
     $('servizi').hidden = !SL.length;
     /* metodo */
     var M = (P.metodo || []).filter(function(x){ return x && s(x.t); });
@@ -314,7 +326,7 @@ footer{padding:28px 0 40px;font-size:.8rem;color:var(--muted);text-align:center;
   ]).then(function(r){
     VC = r[0] || {}; SVZ = r[1];
     disegna();
-    if(!SVZ) $('servLista').innerHTML = '<div class="card"><h3>Pagina in preparazione</h3><p>Scrivimi su WhatsApp: ti racconto di persona come lavoro.</p></div>';
+    if(!SVZ) $('servLista').innerHTML = '<div class="riga"><div><h3>Pagina in preparazione</h3><p>Scrivimi su WhatsApp: ti racconto di persona come lavoro.</p></div></div>';
     pdf();
   });
 })();

@@ -75094,13 +75094,18 @@ try{
          (a sinistra ci passano la freccia e le barre): loghi e testo si
          spostano lì, allineati a destra, invece di stare sopra al disegno. */
       + '.vcop .vtop{padding:9mm 16mm 0;display:flex;align-items:flex-start;justify-content:space-between;gap:8mm}'
-      + '.vcop .vtop-in{max-width:100mm;text-align:right}'
+      + '.vcop .vtop-in{max-width:100mm}'
       + '.vcop .chip-loghi{display:flex;gap:5mm;align-items:center;justify-content:flex-start;flex-shrink:0}'
       + '.vcop .chip-loghi img{height:12mm;max-width:46mm;object-fit:contain}'
       + '.vcop .chip-loghi b{font-size:10pt;font-weight:800;letter-spacing:.08em;color:' + RP.navy + '}'
+      /* [1 dic 2026] scritte di copertina in un unico riquadro chiaro con
+         bordo blu a destra (proposta C fra tre bozze), invece di occhiello
+         e titolo appoggiati direttamente sulla foto e il solo indirizzo
+         in una pillola separata. */
+      + '.vcop .vtop-box{background:rgba(255,255,255,.92);border-right:4px solid ' + RP.oro + ';border-radius:10px 3px 3px 10px;padding:5mm 7mm;text-align:right}'
       + '.vcop .occhiello{padding:0}'
       + '.vcop h1{padding:0;color:' + RP.navy + ';font-size:22pt;margin:2mm 0 3mm;letter-spacing:-.01em}'
-      + '.vcop .riga-ind{background:rgba(255,255,255,.88);border:1px solid ' + RP.chiaro + ';border-right:3px solid ' + RP.oro + ';border-radius:8px;padding:2.2mm 4mm;font-size:10.5pt;color:' + RP.ardesia + ';display:inline-block;text-align:left}'
+      + '.vcop .riga-ind{font-size:10.5pt;color:' + RP.ardesia + ';font-weight:600}'
       + '.vcop .vbottom{position:absolute;left:0;right:0;bottom:0;padding:8mm 16mm 10mm;background:linear-gradient(0deg,rgba(255,255,255,.92) 55%,rgba(255,255,255,0));text-align:center}'
       + '.vcop .vbottom .meta{display:flex;flex-wrap:wrap;justify-content:center;gap:9mm;margin-bottom:3mm}'
       + '.vcop .vbottom .meta b{display:block;font-size:7.5pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:' + RP.grigio + '}'
@@ -75213,11 +75218,11 @@ try{
       + '<div class="vtop">'
       + (chipLoghi ? '<div class="chip-loghi">' + chipLoghi + '</div>'
           : (m.soloImg ? '' : '<div class="chip-loghi"><b>' + sx(m.agenzia) + '</b></div>'))
-      + '<div class="vtop-in">'
+      + '<div class="vtop-in"><div class="vtop-box">'
       + '<div class="occhiello">Report di valutazione</div>'
       + '<h1>Valutazione immobiliare</h1>'
       + '<div class="riga-ind">' + sx([r.indirizzo, r.comune].filter(Boolean).join(' · ') || 'Indirizzo e comune') + '</div>'
-      + '</div></div>'
+      + '</div></div></div>'
       + '<div class="vbottom"><div class="meta">'
       + '<div><b>Predisposto per</b><span>' + sx(r.proprietario || '—') + '</span></div>'
       + '<div><b>Tipologia</b><span>' + sx(r.tipo || 'Immobile') + '</span></div>'
