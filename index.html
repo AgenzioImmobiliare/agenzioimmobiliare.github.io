@@ -74518,8 +74518,11 @@ try{
   /* [23 nov 2026] palette del report allineata allo stile "portale" (pulito,
      chiaro, accento blu) chiesto da Enzo al posto del blu notte/oro da
      brochure di lusso: stesso blu del gestionale (--brand), non più oro. */
+  /* [30 nov 2026] grigio scurito (era #8A93A0): a video si leggeva bene ma
+     in stampa risultava troppo chiaro e poco leggibile (testi piccoli,
+     piè di pagina). Resta un grigio neutro, solo più contrastato. */
   var RP = {navy:'#13233A', oro:'#2563EB', verde:'#15803D', rosso:'#DC2626', ardesia:'#334155',
-            grigio:'#8A93A0', chiaro:'#E5E7EB', carta:'#FFFFFF', blu:'#2563EB', viola:'#5B21B6'};
+            grigio:'#64748B', chiaro:'#E5E7EB', carta:'#FFFFFF', blu:'#2563EB', viola:'#5B21B6'};
   /* copertina "casette" (scelta B, azzurra): disegno fisso, uguale per tutte */
   var COP_CASE = '<svg viewBox="90 140 620 320" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet"><defs><filter id="ckOmbra" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="4" dy="5" stdDeviation="5" flood-color="#13233A" flood-opacity=".18"/></filter></defs><g opacity="0.6"><polygon points="60,360 60,304 97,266 134,304 134,360" fill="#DCEAF6"/><rect x="78" y="308" width="13" height="13" rx="1" fill="#BFD8EE"/><rect x="103" y="308" width="13" height="13" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="144,360 144,308 181,274 218,308 218,360" fill="#DCEAF6"/><rect x="162" y="313" width="13" height="13" rx="1" fill="#BFD8EE"/><rect x="187" y="313" width="13" height="13" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="228,360 228,309 267,274 306,309 306,360" fill="#DCEAF6"/><rect x="248" y="313" width="13" height="13" rx="1" fill="#BFD8EE"/><rect x="273" y="313" width="13" height="13" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="316,360 316,307 354,271 392,307 392,360" fill="#DCEAF6"/><rect x="335" y="311" width="13" height="13" rx="1" fill="#BFD8EE"/><rect x="360" y="311" width="13" height="13" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="400,360 400,318 432,290 465,318 465,360" fill="#DCEAF6"/><rect x="416" y="322" width="11" height="11" rx="1" fill="#BFD8EE"/><rect x="438" y="322" width="11" height="11" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="471,360 471,319 503,291 535,319 535,360" fill="#DCEAF6"/><rect x="487" y="322" width="11" height="11" rx="1" fill="#BFD8EE"/><rect x="508" y="322" width="11" height="11" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="545,360 545,309 585,275 625,309 625,360" fill="#DCEAF6"/><rect x="565" y="313" width="14" height="14" rx="1" fill="#BFD8EE"/><rect x="591" y="313" width="14" height="14" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="632,360 632,306 669,270 706,306 706,360" fill="#DCEAF6"/><rect x="650" y="311" width="13" height="13" rx="1" fill="#BFD8EE"/><rect x="675" y="311" width="13" height="13" rx="1" fill="#BFD8EE"/></g><g opacity="0.6"><polygon points="714,360 714,308 754,273 794,308 794,360" fill="#DCEAF6"/><rect x="734" y="312" width="14" height="14" rx="1" fill="#BFD8EE"/><rect x="760" y="312" width="14" height="14" rx="1" fill="#BFD8EE"/></g><g><polygon points="60,425 60,358 116,313 171,358 171,425" fill="#FFFFFF" filter="url(#ckOmbra)"/><rect x="84" y="358" width="19" height="19" rx="1" fill="#BFD8EE"/><rect x="128" y="358" width="19" height="19" rx="1" fill="#BFD8EE"/><rect x="106" y="389" width="20" height="36" fill="#BFD8EE"/></g><g><polygon points="179,425 179,366 227,326 275,366 275,425" fill="#FFFFFF" filter="url(#ckOmbra)"/><rect x="200" y="366" width="16" height="16" rx="1" fill="#BFD8EE"/><rect x="238" y="366" width="16" height="16" rx="1" fill="#BFD8EE"/></g><g><polygon points="283,425 283,358 334,314 385,358 385,425" fill="#FFFFFF" filter="url(#ckOmbra)"/><rect x="305" y="358" width="17" height="17" rx="1" fill="#BFD8EE"/><rect x="345" y="358" width="17" height="17" rx="1" fill="#BFD8EE"/><rect x="325" y="389" width="18" height="36" fill="#BFD8EE"/></g><g><polygon points="393,425 393,380 428,350 463,380 463,425" fill="#FFFFFF" filter="url(#ckOmbra)"/><rect x="408" y="380" width="12" height="12" rx="1" fill="#BFD8EE"/><rect x="436" y="380" width="12" height="12" rx="1" fill="#BFD8EE"/></g><g><polygon points="638,425 638,358 690,314 742,358 742,425" fill="#FFFFFF" filter="url(#ckOmbra)"/><rect x="661" y="358" width="18" height="18" rx="1" fill="#BFD8EE"/><rect x="701" y="358" width="18" height="18" rx="1" fill="#BFD8EE"/><rect x="681" y="389" width="19" height="36" fill="#BFD8EE"/></g><g><polygon points="430,425 430,281 530,185 630,281 630,425" fill="#EA580C" filter="url(#ckOmbra)"/><rect x="466" y="271" width="34" height="34" rx="1" fill="#FFF7ED"/><rect x="560" y="271" width="34" height="34" rx="1" fill="#FFF7ED"/><rect x="466" y="319" width="34" height="34" rx="1" fill="#FFF7ED"/><rect x="560" y="319" width="34" height="34" rx="1" fill="#FFF7ED"/><rect x="512" y="348" width="36" height="77" fill="#FFF7ED"/></g><rect x="0" y="423" width="800" height="40" fill="#A9C8E3"/></svg>';
   /* [28 nov 2026] QR della landing page (linkinbio.html), per il report: stesso
@@ -74735,19 +74738,23 @@ try{
       if(q) righe.push({k:k, f:c.z[k].f, min:q[0], max:q[1]});
     });
     if(!righe.length) return '';
-    var W = 660, riga = 26, top = 10, H = top + righe.length * riga + 26, PL = 150, PR = 90;
+    /* [30 nov 2026] riga/margini ingranditi: su "Il mercato" questo è
+       l'unico grafico della pagina (da quando OMI e popolazione sono due
+       pagine separate) e con poche zone restava piccolo e la pagina
+       sembrava vuota. */
+    var W = 660, riga = 52, top = 22, H = top + righe.length * riga + 38, PL = 160, PR = 95;
     var lo = Math.min.apply(null, righe.map(function(x){ return x.min; })) * 0.9;
     var hi = Math.max.apply(null, righe.map(function(x){ return x.max; })) * 1.05;
     var x = function(v){ return PL + (v - lo) / (hi - lo) * (W - PL - PR); };
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">';
     righe.forEach(function(z, i){
       var Y = top + i * riga + riga / 2, mia = z.k === r.omi.zona, col = mia ? RP.navy : '#B8C4D3';
-      s += '<text x="0" y="' + (Y + 4) + '" font-size="10.5" font-weight="' + (mia ? 800 : 500) + '" fill="' + (mia ? RP.navy : RP.ardesia) + '">'
+      s += '<text x="0" y="' + (Y + 5) + '" font-size="12.5" font-weight="' + (mia ? 800 : 500) + '" fill="' + (mia ? RP.navy : RP.ardesia) + '">'
         + sx(z.k + ' · ' + fasciaNome(z.f)) + '</text>'
-        + '<rect x="' + x(z.min) + '" y="' + (Y - 6) + '" width="' + Math.max(3, x(z.max) - x(z.min)) + '" height="12" rx="6" fill="' + col + '"/>'
-        + '<text x="' + (x(z.max) + 8) + '" y="' + (Y + 4) + '" font-size="10" fill="' + (mia ? RP.navy : RP.grigio) + '"' + (mia ? ' font-weight="700"' : '') + '>€ ' + nf(z.min) + ' – ' + nf(z.max) + '</text>';
+        + '<rect x="' + x(z.min) + '" y="' + (Y - 9) + '" width="' + Math.max(3, x(z.max) - x(z.min)) + '" height="18" rx="9" fill="' + col + '"/>'
+        + '<text x="' + (x(z.max) + 10) + '" y="' + (Y + 5) + '" font-size="11.5" fill="' + (mia ? RP.navy : RP.grigio) + '"' + (mia ? ' font-weight="700"' : '') + '>€ ' + nf(z.min) + ' – ' + nf(z.max) + '</text>';
     });
-    s += '<text x="' + PL + '" y="' + (H - 4) + '" font-size="9" fill="' + RP.grigio + '">' + sx(tip.toLowerCase()) + ', stato ' + sx(st.toLowerCase()) + ', € al m², semestre ' + sx(sem) + '</text>';
+    s += '<text x="' + PL + '" y="' + (H - 6) + '" font-size="10.5" fill="' + RP.grigio + '">' + sx(tip.toLowerCase()) + ', stato ' + sx(st.toLowerCase()) + ', € al m², semestre ' + sx(sem) + '</text>';
     return s + '</svg>';
   }
 
@@ -74818,7 +74825,7 @@ try{
     var cl = ['fino a 50 m²', '50–85', '85–115', '115–145', 'oltre 145'];
     var sup = m.rec.supComm, mia = sup <= 50 ? 0 : sup <= 85 ? 1 : sup <= 115 ? 2 : sup <= 145 ? 3 : 4;
     var a = n['2024'] ? n['2024'].cl : [0,0,0,0,0], b = n['2025'].cl;
-    var W = 660, H = 210, P = 30, max = Math.max.apply(null, a.concat(b)) * 1.15 || 1;
+    var W = 660, H = 270, P = 30, max = Math.max.apply(null, a.concat(b)) * 1.15 || 1;
     var gw = (W - 2 * P) / 5, bw = gw * 0.3;
     var y = function(v){ return 20 + (1 - v / max) * (H - 70); };
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif">';
@@ -74844,7 +74851,7 @@ try{
     var anni = Object.keys(serie).sort();
     if(anni.length < 2) return '';
     var vals = anni.map(function(a){ return serie[a]; });
-    var W = 660, H = 190, P = 36, bw = Math.min(60, (W - 2 * P) / anni.length - 14);
+    var W = 660, H = 230, P = 36, bw = Math.min(60, (W - 2 * P) / anni.length - 14);
     var lo = Math.min.apply(null, vals) * 0.97, hi = Math.max.apply(null, vals) * 1.04;
     var y = function(v){ return 16 + (1 - (v - lo) / (hi - lo)) * (H - 56); };
     var passo = (W - 2 * P) / anni.length;
@@ -74923,23 +74930,30 @@ try{
       + '.vhead .info span{display:block;font-size:8pt;color:' + RP.grigio + ';margin-top:.5mm}'
       + '.vtitle{font-weight:800;font-size:17pt;color:' + RP.navy + ';line-height:1.1;margin:0 0 4mm}'
       + '.vnum{font-size:7.5pt;color:' + RP.grigio + ';font-weight:700;letter-spacing:.06em;margin-bottom:1mm}'
-      + '.vfoot{margin-top:8mm;padding-top:3mm;display:flex;justify-content:space-between;font-size:7.3pt;color:' + RP.grigio + ';border-top:1px solid ' + RP.chiaro + ';letter-spacing:.03em}'
+      /* [30 nov 2026] prima seguiva il flusso del contenuto: su una pagina
+         con poco testo finiva a metà foglio invece che in fondo. Ora è
+         ancorato al fondo della pagina (.pag è position:relative), sempre
+         alla stessa altezza qualunque sia la lunghezza del contenuto. */
+      + '.vfoot{position:absolute;left:16mm;right:16mm;bottom:8mm;padding-top:3mm;display:flex;justify-content:space-between;font-size:7.3pt;color:' + RP.grigio + ';border-top:1px solid ' + RP.chiaro + ';letter-spacing:.03em}'
       + '.vfoot b{color:' + RP.navy + '}'
       /* riga di statistiche: card chiare con bordo, numero blu — usata ovunque (OMI, popolazione, valutazione, APE) */
       /* [28 nov 2026] Enzo: la card di mezzo (il dato più importante delle
          tre: valore centrale, vendita massima, famiglie...) risalta su un
          blocco blu pieno, le altre due restano chiare come prima. */
-      + '.vstat3{display:grid;gap:2.5mm;margin:2.5mm 0 3mm}'
-      + '.vstat3>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-left:3px solid ' + RP.oro + ';border-radius:8px;padding:3.5mm 4.5mm;break-inside:avoid;page-break-inside:avoid}'
-      + '.vstat3 .e{font-size:7.3pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
-      + '.vstat3 .v{font-size:14.5pt;font-weight:800;margin-top:1.5mm;color:' + RP.navy + '}'
+      + '.vstat3{display:grid;gap:3.5mm;margin:3.5mm 0 4mm}'
+      + '.vstat3>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-left:3px solid ' + RP.oro + ';border-radius:8px;padding:4.5mm 5.5mm;break-inside:avoid;page-break-inside:avoid}'
+      + '.vstat3 .e{font-size:7.8pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
+      + '.vstat3 .v{font-size:16.5pt;font-weight:800;margin-top:2mm;color:' + RP.navy + '}'
       + '.vstat3[style*="repeat(3"]>div:nth-child(2){background:' + RP.oro + ';border-color:' + RP.oro + '}'
       + '.vstat3[style*="repeat(3"]>div:nth-child(2) .e{color:#BFDBFE}'
       + '.vstat3[style*="repeat(3"]>div:nth-child(2) .v{color:#fff}'
-      + '.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:3mm 0}'
-      + '.kpi>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:3mm 3.5mm;break-inside:avoid;page-break-inside:avoid}'
-      + '.kpi .e{font-size:6.8pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
-      + '.kpi .v{font-size:12.5pt;font-weight:800;margin-top:1mm;color:' + RP.navy + '}'
+      /* [30 nov 2026] card più grandi: su "Efficienza energetica" sono
+         l'unico blocco dati della pagina (oltre alla scala e alla tabella
+         allegati) e restavano piccole con molto vuoto intorno. */
+      + '.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:5mm 0}'
+      + '.kpi>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:7mm 7mm;break-inside:avoid;page-break-inside:avoid}'
+      + '.kpi .e{font-size:7.5pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
+      + '.kpi .v{font-size:19pt;font-weight:800;margin-top:2.5mm;color:' + RP.navy + '}'
       + '.kpi .s{font-size:7.3pt;color:' + RP.grigio + '}'
       /* due colonne: contenuto a sinistra, dati chiave a destra, card chiara invece del riquadro blu notte */
       + '.vside-wrap{display:grid;grid-template-columns:1fr 58mm;gap:7mm;align-items:start}'
@@ -75008,10 +75022,12 @@ try{
       + '.metodi .v{font-size:12.5pt;font-weight:800;margin-top:1px;color:' + RP.navy + '}'
       + '.metodi .s{font-size:7.2pt;color:' + RP.grigio + ';line-height:1.3}'
       /* scala classi APE, compatta su una riga sola */
-      + '.vscala{display:flex;gap:3px;margin:2.5mm 0 2mm;break-inside:avoid;page-break-inside:avoid}'
-      + '.vscala div{flex:1;text-align:center;padding:2.5mm 0;border-radius:2mm;color:#fff;font-weight:800;font-size:9pt;opacity:.3}'
+      + '.vscala{display:flex;gap:6px;margin:5mm 0 4mm;break-inside:avoid;page-break-inside:avoid}'
+      + '.vscala div{flex:1;text-align:center;padding:10mm 0;border-radius:2mm;color:#fff;font-weight:800;font-size:13pt;opacity:.3}'
       + '.vscala div.on{opacity:1;box-shadow:0 2px 8px rgba(0,0,0,.25)}'
-      /* allegati */
+      /* allegati: tabella più ariosa, è l'ultimo blocco della pagina */
+      + '.valleg{font-size:10.5pt}'
+      + '.valleg td,.valleg th{padding:11px 10px}'
       + '.valleg td:first-child{width:7mm;color:' + RP.grigio + ';font-weight:700}'
       + '.vok{color:' + RP.verde + ';font-weight:700}.vda{color:' + RP.oro + ';font-weight:700}'
       /* foto */
@@ -75300,10 +75316,20 @@ try{
       + FOOT(6) + '</section>';
     pagine.push(p6);
 
-    /* 7 · FOTO — solo se ce ne sono: niente pagina vuota */
+    /* 7 · FOTO — solo se ce ne sono: niente pagina vuota.
+       [30 nov 2026] altezza e colonne adattate al numero di foto (1-4):
+       con poche foto restavano piccole (griglia 2×2 fissa a 50mm) e la
+       pagina sembrava vuota; ora riempiono lo spazio della pagina. */
     if(m.fotoList.length){
+      var nFoto = m.fotoList.length;
+      var colsFoto = nFoto === 1 ? '1fr' : '1fr 1fr';
+      var hFoto = nFoto === 1 ? 192 : nFoto === 2 ? 192 : 92;
+      var fotoHtml = m.fotoList.map(function(u, i){
+        var span = (nFoto === 3 && i === 2) ? 'grid-column:1 / -1;' : '';
+        return '<figure style="' + span + '"><img src="' + E(u) + '" alt="" style="height:' + hFoto + 'mm"><figcaption>Foto ' + (i + 1) + '</figcaption></figure>';
+      }).join('');
       pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Foto')
-        + '<div class="vfoto2">' + m.fotoList.map(function(u, i){ return '<figure><img src="' + E(u) + '" alt=""><figcaption>Foto ' + (i + 1) + '</figcaption></figure>'; }).join('') + '</div>'
+        + '<div class="vfoto2" style="grid-template-columns:' + colsFoto + '">' + fotoHtml + '</div>'
         + FOOT(7) + '</section>');
     }
 
