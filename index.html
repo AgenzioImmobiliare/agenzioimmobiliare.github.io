@@ -74559,22 +74559,28 @@ try{
   /* mappa reale (satellite + etichette stradali) con le zone OMI disegnate
      sopra, dalle coordinate già geocodificate dell'immobile (r.lat/r.lng):
      nessuna invenzione, se le coordinate non ci sono non compare nulla. */
+  /* [1 dic 2026] Enzo: con tutte le zone del comune disegnate insieme
+     (comprese quelle extraurbane, di solito enormi) la mappa diventava
+     illeggibile. Ora si disegna solo la zona del SUO immobile — le
+     altre zone restano nel grafico a barre di "Il mercato", qui basta
+     sapere dov'è casa sua e qual è la sua zona. Se la sua zona è "R"
+     (di norma vastissima: campagna/periferia) si inquadra solo un
+     intorno fisso della casa invece dell'intera zona, altrimenti
+     diventerebbe uno sfondo colorato senza senso. */
   function mappaReale(m){
     var r = m.rec, c = m.comune;
     if(!GOOGLE_MAPS_KEY || !(r.lat && r.lng)) return '';
     var W = 640, H = 288;
-    var bb = null, allarga = function(lon, lat){
-      if(!bb) bb = [lon, lat, lon, lat];
-      else { bb[0] = Math.min(bb[0], lon); bb[1] = Math.min(bb[1], lat); bb[2] = Math.max(bb[2], lon); bb[3] = Math.max(bb[3], lat); }
-    };
-    var miaZ = c && r.omi && c.z[r.omi.zona];
-    if(c && c.z) Object.keys(c.z).forEach(function(zk){
-      var z = c.z[zk]; if(!z.g) return;
-      if(miaZ && miaZ.f !== 'R' ? zk !== r.omi.zona : z.f === 'R') return;
-      z.g.forEach(function(g){ for(var i = 0; i < g.length; i += 2) allarga(g[i], g[i+1]); });
+    var miaZona = c && r.omi && c.z[r.omi.zona];
+    var mostraZona = !!(miaZona && miaZona.g && miaZona.f !== 'R');
+    var bb = [r.lng, r.lat, r.lng, r.lat];
+    if(mostraZona) miaZona.g.forEach(function(g){
+      for(var i = 0; i < g.length; i += 2){
+        bb[0] = Math.min(bb[0], g[i]); bb[1] = Math.min(bb[1], g[i+1]); bb[2] = Math.max(bb[2], g[i]); bb[3] = Math.max(bb[3], g[i+1]);
+      }
     });
-    allarga(r.lng, r.lat);
-    var mx = Math.max((bb[2] - bb[0]) * 0.45, 0.004), my = Math.max((bb[3] - bb[1]) * 0.45, 0.003);
+    var mx = mostraZona ? Math.max((bb[2] - bb[0]) * 0.3, 0.003) : 0.0035;
+    var my = mostraZona ? Math.max((bb[3] - bb[1]) * 0.3, 0.002) : 0.0022;
     bb = [bb[0] - mx, bb[1] - my, bb[2] + mx, bb[3] + my];
     var centerLat = (bb[1] + bb[3]) / 2, centerLng = (bb[0] + bb[2]) / 2;
     var zoom = zoomPerConfini(bb, W, H, 20);
@@ -74584,16 +74590,14 @@ try{
       + '&zoom=' + zoom + '&size=' + W + 'x' + H + '&scale=2&maptype=roadmap&key=' + GOOGLE_MAPS_KEY;
     var TINTA = {B:'#2563EB', C:'#15803D', D:'#0EA5E9', E:'#DB2777', R:'#94A3B8'};
     /* [30 nov 2026] Enzo: in stampa bianco e nero il colore non basta a
-       distinguere le zone (blu e verde diventano lo stesso grigio). La
-       zona dell'immobile ha anche un tratteggio bianco (si vede come
-       texture, non solo come colore) e tutti i bordi hanno un alone
-       bianco sotto, cosi' restano netti sia a colori che in B/N. */
+       distinguere le zone. La zona dell'immobile ha anche un tratteggio
+       bianco (texture, non solo colore) e un alone bianco sotto il
+       bordo, cosi' resta netta sia a colori che in B/N. */
     var zoneHtml = '<defs><pattern id="hatchMia" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
       + '<line x1="0" y1="0" x2="0" y2="7" stroke="#fff" stroke-width="2.6" stroke-opacity=".6"/></pattern></defs>';
-    if(c && c.z) Object.keys(c.z).forEach(function(zk){
-      var z = c.z[zk]; if(!z.g) return;
-      var mia = zk === r.omi.zona, d = '', n = 0;
-      z.g.forEach(function(g){
+    if(mostraZona){
+      var d = '', n = 0;
+      miaZona.g.forEach(function(g){
         for(var i = 0; i < g.length; i += 2){
           var p = px(g[i+1], g[i]);
           d += (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1);
@@ -74601,19 +74605,19 @@ try{
         }
         d += 'Z';
       });
-      if(!n) return;
-      var col = TINTA[z.f] || '#94A3B8';
-      zoneHtml += '<path d="' + d + '" fill-rule="evenodd" fill="none" stroke="#fff" stroke-width="' + (mia ? 4.4 : 3.2) + '" stroke-opacity=".85"/>'
-        + '<path d="' + d + '" fill-rule="evenodd" fill="' + col + '" fill-opacity="' + (mia ? '.4' : '.3') + '" stroke="' + col + '" stroke-width="' + (mia ? 2.4 : 1.7) + '"/>';
-      if(mia) zoneHtml += '<path d="' + d + '" fill-rule="evenodd" fill="url(#hatchMia)"/><path d="' + d + '" fill-rule="evenodd" fill="none" stroke="#fff" stroke-width="2"/>';
-      var g0 = z.g[0], ax = 0, ay = 0; for(var j = 0; j < g0.length; j += 2){ ax += g0[j]; ay += g0[j+1]; }
-      ax /= g0.length / 2; ay /= g0.length / 2;
-      if(ax < bb[0] || ax > bb[2] || ay < bb[1] || ay > bb[3]) return;
-      var lp = px(ay, ax), lw = 15 + sx(zk).length * 5.6;
-      zoneHtml += '<rect x="' + (lp.x - lw / 2) + '" y="' + (lp.y - 11) + '" width="' + lw + '" height="18" rx="9" fill="' + col + '" stroke="#fff" stroke-width="1.2"/>'
-        + '<text x="' + lp.x + '" y="' + (lp.y + 3) + '" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">' + sx(zk) + '</text>';
-    });
+      if(n){
+        var col = TINTA[miaZona.f] || '#94A3B8';
+        zoneHtml += '<path d="' + d + '" fill-rule="evenodd" fill="none" stroke="#fff" stroke-width="4.4" stroke-opacity=".85"/>'
+          + '<path d="' + d + '" fill-rule="evenodd" fill="' + col + '" fill-opacity=".4" stroke="' + col + '" stroke-width="2.4"/>'
+          + '<path d="' + d + '" fill-rule="evenodd" fill="url(#hatchMia)"/><path d="' + d + '" fill-rule="evenodd" fill="none" stroke="#fff" stroke-width="2"/>';
+      }
+    }
     var pin = px(r.lat, r.lng);
+    if(mostraZona){
+      var lw = 20 + sx(r.omi.zona).length * 6;
+      zoneHtml += '<rect x="' + (pin.x - lw / 2) + '" y="' + (pin.y - 30) + '" width="' + lw + '" height="18" rx="9" fill="' + (TINTA[miaZona.f] || '#94A3B8') + '" stroke="#fff" stroke-width="1.2"/>'
+        + '<text x="' + pin.x + '" y="' + (pin.y - 17) + '" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">' + sx(r.omi.zona) + '</text>';
+    }
     zoneHtml += '<circle cx="' + pin.x + '" cy="' + pin.y + '" r="11" fill="' + RP.oro + '" opacity=".3"/><circle cx="' + pin.x + '" cy="' + pin.y + '" r="5.5" fill="' + RP.oro + '" stroke="#fff" stroke-width="2"/>';
     return '<div style="position:relative;line-height:0">'
       + '<img src="' + E(url) + '" alt="" style="width:100%;display:block">'
