@@ -74906,12 +74906,12 @@ try{
       + '@media print{html,body{background:#fff}.pag{margin:0;box-shadow:none;min-height:297mm}.barra{display:none!important}}'
       + '.occhiello{font-size:8pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:' + RP.oro + '}'
       + 'h1{font-weight:800;font-size:25pt;line-height:1.12;margin:4px 0 6px;letter-spacing:-.01em}'
-      + 'h2{font-weight:800;font-size:12pt;margin:10px 0 5px;color:' + RP.navy + '}'
-      + 'h3{font-size:8.5pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:' + RP.ardesia + ';margin:3mm 0 2mm}'
+      + 'h2{font-weight:800;font-size:12pt;margin:10px 0 5px;color:' + RP.navy + ';break-after:avoid;page-break-after:avoid}'
+      + 'h3{font-size:8.5pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:' + RP.ardesia + ';margin:3mm 0 2mm;break-after:avoid;page-break-after:avoid}'
       + 'p{margin:0 0 6px}.piccolo{font-size:8.3pt;color:' + RP.grigio + '}'
       + '.vmuto{font-size:8.8pt;color:' + RP.grigio + ';font-style:italic;margin:0 0 3mm}'
       /* sottosezione: più argomenti nella stessa pagina, separati da un filo sottile */
-      + '.sez{margin:0 0 5mm;padding-bottom:5mm;border-bottom:1px solid ' + RP.chiaro + '}'
+      + '.sez{margin:0 0 4mm;padding-bottom:4mm;border-bottom:1px solid ' + RP.chiaro + '}'
       + '.sez:last-child{border-bottom:none;padding-bottom:0;margin-bottom:0}'
       /* intestazione comune alle pagine interne: loghi + riquadro chiaro con comune/indirizzo */
       + '.vhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;margin-bottom:5mm;padding-bottom:4mm;border-bottom:2px solid ' + RP.navy + '}'
@@ -74929,25 +74929,25 @@ try{
       /* [28 nov 2026] Enzo: la card di mezzo (il dato più importante delle
          tre: valore centrale, vendita massima, famiglie...) risalta su un
          blocco blu pieno, le altre due restano chiare come prima. */
-      + '.vstat3{display:grid;gap:3mm;margin:3mm 0 4mm}'
-      + '.vstat3>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-left:3px solid ' + RP.oro + ';border-radius:8px;padding:3.5mm 4.5mm}'
+      + '.vstat3{display:grid;gap:2.5mm;margin:2.5mm 0 3mm}'
+      + '.vstat3>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-left:3px solid ' + RP.oro + ';border-radius:8px;padding:3.5mm 4.5mm;break-inside:avoid;page-break-inside:avoid}'
       + '.vstat3 .e{font-size:7.3pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
       + '.vstat3 .v{font-size:14.5pt;font-weight:800;margin-top:1.5mm;color:' + RP.navy + '}'
       + '.vstat3[style*="repeat(3"]>div:nth-child(2){background:' + RP.oro + ';border-color:' + RP.oro + '}'
       + '.vstat3[style*="repeat(3"]>div:nth-child(2) .e{color:#BFDBFE}'
       + '.vstat3[style*="repeat(3"]>div:nth-child(2) .v{color:#fff}'
       + '.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:3mm 0}'
-      + '.kpi>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:3mm 3.5mm}'
+      + '.kpi>div{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:3mm 3.5mm;break-inside:avoid;page-break-inside:avoid}'
       + '.kpi .e{font-size:6.8pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
       + '.kpi .v{font-size:12.5pt;font-weight:800;margin-top:1mm;color:' + RP.navy + '}'
       + '.kpi .s{font-size:7.3pt;color:' + RP.grigio + '}'
       /* due colonne: contenuto a sinistra, dati chiave a destra, card chiara invece del riquadro blu notte */
       + '.vside-wrap{display:grid;grid-template-columns:1fr 58mm;gap:7mm;align-items:start}'
-      + '.vside{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:4mm 4.5mm}'
+      + '.vside{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:4mm 4.5mm;break-inside:avoid;page-break-inside:avoid}'
       + '.vside .r{padding:2mm 0;border-bottom:1px solid ' + RP.chiaro + '}.vside .r:last-child{border-bottom:none}'
       + '.vside .r .e{font-size:7pt;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:' + RP.grigio + '}'
       + '.vside .r .v{font-size:10pt;font-weight:700;margin-top:.8mm;color:' + RP.navy + '}'
-      + '.vmap{border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:6px;margin:0 0 4mm}.vmap svg{width:100%;display:block}'
+      + '.vmap{border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:6px;margin:0 0 4mm;break-inside:avoid;page-break-inside:avoid}.vmap svg{width:100%;display:block}'
       + '.vcomune-foto{height:38mm;border-radius:8px;background-size:cover;background-position:center;background-color:' + RP.chiaro + ';margin:0 0 4mm}'
       /* griglia a card con icona (Servizi di zona) */
       + '.sv-griglia{display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm}'
@@ -74955,11 +74955,12 @@ try{
       + '.sv-c .ic{width:8mm;height:8mm;border-radius:50%;background:' + RP.oro + ';display:flex;align-items:center;justify-content:center;flex-shrink:0}'
       + '.sv-c b{font-size:9pt;display:block;line-height:1.2}.sv-c p{margin:.8mm 0 0;font-size:8pt;line-height:1.3;color:' + RP.ardesia + '}'
       + 'table{width:100%;border-collapse:collapse;font-size:8.6pt}'
+      + 'tr{break-inside:avoid;page-break-inside:avoid}'
       + 'th{font-size:6.8pt;text-transform:uppercase;letter-spacing:.06em;color:' + RP.grigio + ';text-align:left;padding:4px 5px;border-bottom:1.5px solid ' + RP.navy + '}'
-      + 'td{padding:4px 5px;border-bottom:1px solid ' + RP.chiaro + '}'
+      + 'td{padding:3px 5px;border-bottom:1px solid ' + RP.chiaro + '}'
       + 'td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + 'tr.tot td{border-top:1.5px solid ' + RP.navy + ';border-bottom:none;font-weight:800}'
-      + '.riq{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:10px;padding:3mm 3.5mm;margin:2mm 0}'
+      + '.riq{background:#F8FAFC;border:1px solid ' + RP.chiaro + ';border-radius:10px;padding:2.5mm 3mm;margin:1.5mm 0;break-inside:avoid;page-break-inside:avoid}'
       + '.riq.dom{display:flex;gap:10px;align-items:center;border-left:3px solid ' + RP.oro + ';background:#fff}'
       + '.riq.dom .n{font-size:26pt;font-weight:800;line-height:1;color:' + RP.oro + ';min-width:14mm;text-align:center}'
       + '.due{display:grid;grid-template-columns:1fr 1fr;gap:8px}'
@@ -74990,7 +74991,7 @@ try{
       + '.vcop .vbottom .meta span{font-size:11pt;color:' + RP.navy + ';font-weight:600}'
       + '.vcop .vbottom .tag{font-size:9pt;color:' + RP.grigio + '}'
       /* chiusura: chiara, con una fascia blu sottile invece della pagina intera a fondo blu notte */
-      + '.vclose-cta{background:' + RP.navy + ';color:#fff;border-radius:10px;padding:6mm 7mm;margin:0 0 5mm}'
+      + '.vclose-cta{background:' + RP.navy + ';color:#fff;border-radius:10px;padding:5mm 7mm;margin:0 0 4mm;break-inside:avoid;page-break-inside:avoid}'
       + '.vclose-cta h2{color:#fff;margin:0 0 2mm;font-size:13pt}'
       + '.vclose-cta .sep{width:18mm;height:1mm;border-radius:1mm;background:' + RP.oro + ';margin:0 0 3mm}'
       + '.vclose-cta .passi{display:flex;gap:8mm;flex-wrap:wrap}'
@@ -75002,12 +75003,12 @@ try{
       + '.valore .n{font-size:30pt;font-weight:800;line-height:1;color:' + RP.navy + ';letter-spacing:-.015em;font-variant-numeric:lining-nums proportional-nums}'
       + '.valore .f{font-size:9.5pt;color:' + RP.ardesia + ';padding-bottom:5px}'
       + '.metodi{display:grid;gap:6px;margin:0 0 6px}'
-      + '.metodi>div{background:#fff;border:1px solid ' + RP.chiaro + ';border-top:3px solid;border-radius:8px;padding:6px 9px}'
+      + '.metodi>div{background:#fff;border:1px solid ' + RP.chiaro + ';border-top:3px solid;border-radius:8px;padding:6px 9px;break-inside:avoid;page-break-inside:avoid}'
       + '.metodi .e{font-size:6.8pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:' + RP.grigio + '}'
       + '.metodi .v{font-size:12.5pt;font-weight:800;margin-top:1px;color:' + RP.navy + '}'
       + '.metodi .s{font-size:7.2pt;color:' + RP.grigio + ';line-height:1.3}'
       /* scala classi APE, compatta su una riga sola */
-      + '.vscala{display:flex;gap:3px;margin:2.5mm 0 2mm}'
+      + '.vscala{display:flex;gap:3px;margin:2.5mm 0 2mm;break-inside:avoid;page-break-inside:avoid}'
       + '.vscala div{flex:1;text-align:center;padding:2.5mm 0;border-radius:2mm;color:#fff;font-weight:800;font-size:9pt;opacity:.3}'
       + '.vscala div.on{opacity:1;box-shadow:0 2px 8px rgba(0,0,0,.25)}'
       /* allegati */
@@ -75015,16 +75016,16 @@ try{
       + '.vok{color:' + RP.verde + ';font-weight:700}.vda{color:' + RP.oro + ';font-weight:700}'
       /* foto */
       + '.vfoto2{display:grid;grid-template-columns:1fr 1fr;gap:5mm}'
-      + '.vfoto2 figure{margin:0}.vfoto2 img{width:100%;height:50mm;object-fit:cover;border-radius:8px;display:block}'
+      + '.vfoto2 figure{margin:0;break-inside:avoid;page-break-inside:avoid}.vfoto2 img{width:100%;height:50mm;object-fit:cover;border-radius:8px;display:block}'
       + '.vfoto2 figcaption{font-size:8pt;color:' + RP.grigio + ';margin-top:1.5mm}'
       /* [28 nov 2026] screenshot dei comparabili: tale e quale a come Enzo li
          ha copiati (object-fit:contain, non ritagliati), con una didascalia */
       + '.vscreens{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-top:4mm}'
-      + '.vscreens figure{margin:0;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:2mm;background:#fff}'
+      + '.vscreens figure{margin:0;border:1px solid ' + RP.chiaro + ';border-radius:8px;padding:2mm;background:#fff;break-inside:avoid;page-break-inside:avoid}'
       + '.vscreens img{width:100%;height:55mm;object-fit:contain;display:block}'
       + '.vscreens figcaption{font-size:7.8pt;color:' + RP.grigio + ';margin-top:2mm;padding:0 1mm}'
       /* nota: niente riquadro vuoto quando non c'è nulla da scrivere */
-      + '.vnota{border:1px solid ' + RP.chiaro + ';border-radius:8px;background:#FAFBFC;padding:4mm 5mm;white-space:pre-wrap;font-size:9.5pt}';
+      + '.vnota{border:1px solid ' + RP.chiaro + ';border-radius:8px;background:#FAFBFC;padding:4mm 5mm;white-space:pre-wrap;font-size:9.5pt;break-inside:avoid;page-break-inside:avoid}';
   }
   /* [20 ott 2026] scelta di Enzo: in Sintesi gli stessi riquadri della scheda
      (Valore OMI, Valore comparabili, Valori a corpo, Valore calcolato), con i
@@ -75150,8 +75151,12 @@ try{
         + sx((r.tipo || 'immobile').toLowerCase()) + (r.comune ? ' a ' + sx(r.comune) : '') + ') con un budget che arriva al prezzo di partenza.'
         + '<span class="piccolo" style="display:block;margin-top:3px">Richieste registrate in agenzia al ' + sx(dataIt(r.domanda.data)) + '.</span></p></div>'
       : muto('Nessuna richiesta compatibile registrata in archivio al momento della valutazione.');
-    var p3 = '<section class="pag">' + vHead(m) + vTitle(m, 'Il mercato')
-      + '<div class="sez"><h3 style="margin-top:0">Quotazioni OMI</h3>'
+    /* [30 nov 2026] con OMI + popolazione + analisi di mercato tutti
+       compilati, questa pagina traboccava di oltre un terzo di foglio e il
+       resto finiva su una seconda pagina quasi vuota e senza intestazione.
+       Divisa in due pagine vere: Quotazioni OMI da sola, Popolazione e
+       analisi di mercato insieme (stanno comode sulla stessa pagina). */
+    var secOmi = '<div class="sez"><h3 style="margin-top:0">Quotazioni OMI</h3>'
       + '<div class="vside-wrap"><div>'
       + (c ? '<h3>Le zone di ' + sx(comuneCap) + ' a confronto</h3><div class="riq">' + svgZone(m) + '</div>' : '')
       + '<h3>Lettura del dato OMI</h3><p>' + (z
@@ -75167,8 +75172,8 @@ try{
       + '<div><div class="e">Vendita minima</div><div class="v">' + (z && r.omi.min ? '€ ' + nf(r.omi.min) + '/m²' : '—') + '</div></div>'
       + '<div><div class="e">Vendita massima</div><div class="v">' + (z && r.omi.max ? '€ ' + nf(r.omi.max) + '/m²' : '—') + '</div></div>'
       + '<div><div class="e">Locazione</div><div class="v">' + (qRiga && qRiga[2] ? '€ ' + nf(qRiga[2], 1) + '–' + nf(qRiga[3], 1) + '/m²' : '—') + '</div></div>'
-      + '</div></div>'
-      + '<div class="sez"><h3 style="margin-top:0">Popolazione e famiglie</h3>'
+      + '</div></div>';
+    var secPop = '<div class="sez"><h3 style="margin-top:0">Popolazione e famiglie</h3>'
       + (popCompilata ? '<div class="vstat3" style="grid-template-columns:repeat(3,1fr)">'
           + '<div><div class="e">Residenti</div><div class="v">' + sx(pop.residenti ? nf(num(pop.residenti)) : '—') + '</div></div>'
           + '<div><div class="e">Famiglie</div><div class="v">' + sx(pop.famiglie ? nf(num(pop.famiglie)) : '—') + '</div></div>'
@@ -75180,9 +75185,9 @@ try{
       + '<div class="sez"><h3 style="margin-top:0">Analisi di mercato</h3>'
       + (r.stockZona ? '<p>' + sx(r.stockZona) + '</p>' : '')
       + domHtml3 + (ntTxt3 ? '<p class="piccolo" style="margin-top:4px">' + ntTxt3 + '</p>' : '')
-      + '</div>'
-      + FOOT(3) + '</section>';
-    pagine.push(p3);
+      + '</div>';
+    pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Il mercato') + secOmi + FOOT(3) + '</section>');
+    pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Popolazione e domanda') + secPop + FOOT(4) + '</section>');
 
     /* 4 · COMPARABILI E COMPRAVENDITE — solo se c'è davvero qualcosa da confrontare */
     var nt4 = m.ntn, haComps = m.comps.length > 0, haNt = !!(nt4 && nt4['2025']);
@@ -75231,7 +75236,16 @@ try{
           + '<table><thead><tr><th>Cat. / m²</th><th class="n">2024</th><th class="n">2025</th><th class="n">Variazione</th></tr></thead><tbody>' + clRighe4 + '</tbody></table>'
           + '<p class="piccolo" style="margin-top:6px">Numero di transazioni normalizzate, Osservatorio del Mercato Immobiliare — Agenzia delle Entrate. Le quote di immobile vendute in parte contano in proporzione, per questo non sono interi.</p></div>';
       }
-      pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Comparabili e compravendite') + secComp + secNt + FOOT(4) + '</section>');
+      /* [30 nov 2026] quando ci sono sia comparabili (con screenshot) sia
+         compravendite insieme, la pagina unica trabocca di oltre un terzo
+         di pagina nel PDF: con entrambi presenti si separano in due pagine
+         vere, altrimenti resta una pagina sola come prima. */
+      if(haComps && haNt){
+        pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Comparabili') + secComp + FOOT(4) + '</section>');
+        pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Compravendite') + secNt + FOOT(5) + '</section>');
+      } else {
+        pagine.push('<section class="pag">' + vHead(m) + vTitle(m, haComps ? 'Comparabili' : 'Compravendite') + secComp + secNt + FOOT(4) + '</section>');
+      }
     }
 
     /* 5 · VALUTAZIONE — la pagina centrale, resta da sola */
@@ -75376,9 +75390,19 @@ try{
 
     var disclaimer = '<p class="piccolo" style="margin-top:4mm">Valutazione commerciale: non costituisce perizia asseverata né verifica di conformità. La conclusione dipende dai dati disponibili e dai presupposti dichiarati.</p>';
 
-    pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Contatti e passi successivi')
-      + passiCta + secEsclusiva + secVendere + secNote + secContatti + secServizi + disclaimer
+    /* [30 nov 2026] questa pagina di chiusura era diventata troppo lunga
+       (invito + esclusiva + documenti + note + contatti + servizi) e
+       traboccava di quasi una pagina intera nel PDF, con salti di pagina
+       brutti a metà tabella/card. Divisa in due pagine vere: la prima
+       "vende" l'incarico in esclusiva e i documenti da preparare, la
+       seconda sono i contatti veri e propri. */
+    pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Prossimi passi')
+      + passiCta + secEsclusiva + secVendere
       + FOOT(8) + '</section>');
+
+    pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Contatti e passi successivi')
+      + secNote + secContatti + secServizi + disclaimer
+      + FOOT(9) + '</section>');
 
     return '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Valutazione · ' + sx(m.titolo) + '</title>'
       + '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">'
