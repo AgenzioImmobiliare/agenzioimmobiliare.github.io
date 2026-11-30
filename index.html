@@ -74977,9 +74977,9 @@ try{
       /* [28 nov 2026] il lato destro dell'immagine è lo spazio bianco vero
          (a sinistra ci passano la freccia e le barre): loghi e testo si
          spostano lì, allineati a destra, invece di stare sopra al disegno. */
-      + '.vcop .vtop{padding:9mm 16mm 0}'
-      + '.vcop .vtop-in{margin-left:auto;max-width:100mm;text-align:right}'
-      + '.vcop .chip-loghi{display:flex;gap:5mm;align-items:center;justify-content:flex-end;margin-bottom:5mm}'
+      + '.vcop .vtop{padding:9mm 16mm 0;display:flex;align-items:flex-start;justify-content:space-between;gap:8mm}'
+      + '.vcop .vtop-in{max-width:100mm;text-align:right}'
+      + '.vcop .chip-loghi{display:flex;gap:5mm;align-items:center;justify-content:flex-start;flex-shrink:0}'
       + '.vcop .chip-loghi img{height:12mm;max-width:46mm;object-fit:contain}'
       + '.vcop .chip-loghi b{font-size:10pt;font-weight:800;letter-spacing:.08em;color:' + RP.navy + '}'
       + '.vcop .occhiello{padding:0}'
@@ -75092,9 +75092,10 @@ try{
        ora compaiono entrambi insieme se ci sono entrambi (CapitalCasa + Frimm). */
     var chipLoghi = (m.logo ? '<img src="' + E(m.logo) + '" alt="">' : '') + (secondoLogo ? '<img src="' + E(secondoLogo) + '" alt="" style="margin-left:4mm">' : '');
     pagine.push('<section class="pag vcop">'
-      + '<div class="vtop"><div class="vtop-in">'
+      + '<div class="vtop">'
       + (chipLoghi ? '<div class="chip-loghi">' + chipLoghi + '</div>'
           : (m.soloImg ? '' : '<div class="chip-loghi"><b>' + sx(m.agenzia) + '</b></div>'))
+      + '<div class="vtop-in">'
       + '<div class="occhiello">Report di valutazione</div>'
       + '<h1>Valutazione immobiliare</h1>'
       + '<div class="riga-ind">' + sx([r.indirizzo, r.comune].filter(Boolean).join(' · ') || 'Indirizzo e comune') + '</div>'
