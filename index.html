@@ -72145,6 +72145,7 @@ try{
       stockZona:'',
       ape:{classe:'', epgl:'', validita:'', impianti:'', incidenza:'', fonte:''},
       allegati:ALLEGATI_DEF(),
+      difformita:[],   /* [1 dic 2026] difformità catastali/urbanistiche note, mai un controllo automatico */
       noteReport:''
     };
   }
@@ -72166,6 +72167,7 @@ try{
     if(typeof v.stockZona !== 'string') v.stockZona = '';
     if(!v.ape || typeof v.ape !== 'object') v.ape = {classe:'', epgl:'', validita:'', impianti:'', incidenza:'', fonte:''};
     if(!Array.isArray(v.allegati) || !v.allegati.length) v.allegati = ALLEGATI_DEF();
+    if(!Array.isArray(v.difformita)) v.difformita = [];
     if(typeof v.noteReport !== 'string') v.noteReport = '';
     return v;
   }
@@ -73226,10 +73228,25 @@ try{
     }).join('');
     h += gxCol('13 · Allegati', 'i documenti a supporto della valutazione: segna cosa c\'è già, o caricali direttamente', C.blu, g13 + '<div class="gx-nota" style="margin:0 16px 10px">La lista è fissa (gli stessi 6 documenti del modello CapitalCasa Frimm). Se un documento non serve per questo immobile, lascialo semplicemente "— stato —": non compare come mancante nel report. "Carica file" accetta PDF o immagini (es. visura, planimetria, APE scaricati da Youdomus/immobiliare.it, o uno screenshot), fino a 15 MB: lo stato passa da solo a "Disponibile".</div>');
 
+    /* [1 dic 2026] difformità catastali/urbanistiche note per questo
+       immobile: solo quello che Enzo scrive lui stesso, mai un controllo
+       automatico. Se indica un costo di sanatoria, nel report compare una
+       riga "valore al netto della regolarizzazione". */
+    var g13b = (Array.isArray(v.difformita) ? v.difformita : []).map(function(d, i){
+      return '<div class="vl-g">'
+        + campo('Difformità', '<input value="' + E(d.descr || '') + '" placeholder="es. veranda non in catasto, cambio destinazione d\'uso non sanato" oninput="vlDifformita(' + i + ',\'descr\',this.value)">', 'l2')
+        + campo('Costo stimato di sanatoria (€, facoltativo)', '<input type="number" min="0" step="100" value="' + (num(d.costo) ? num(d.costo) : '') + '" placeholder="se noto" oninput="vlDifformita(' + i + ',\'costo\',this.value)">', 'st')
+        + '<div class="vl-c" style="flex:0 1 auto;justify-content:flex-end"><label>&nbsp;</label><button type="button" class="gx-btn rosso" style="padding:6px 10px" title="Rimuovi questa difformità" onclick="vlDifformitaVia(' + i + ')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg></button></div>'
+        + '</div>';
+    }).join('');
+    h += gxCol('14 · Stato di conformità', 'difformità catastali o urbanistiche che sai già esserci: scrivile qui così compaiono nel report in modo chiaro, invece di emergere dopo', C.ambra,
+      g13b + '<button type="button" class="gx-btn" style="margin:0 16px 10px" onclick="vlDifformitaNuova()">+ Aggiungi difformità</button>'
+      + '<div class="gx-nota" style="margin:0 16px 10px">Scrivi solo quello che sai per certo, mai un sospetto. Se lasci vuoto, questa sezione non compare nel report.</div>');
+
     var g14 = '<div class="vl-g">'
       + campo('Note per il report (ultima pagina, facoltativo)', '<textarea oninput="vlCampo(\'noteReport\',this.value)" placeholder="facoltativo: qualunque cosa vuoi scrivere sull\'ultima pagina del report">' + E(v.noteReport) + '</textarea>', 'l2')
       + '</div><div class="gx-nota" style="margin:0 16px 10px">Diverso dalle "Note interne" della Sintesi (6), che non vanno mai nel report: queste, se le scrivi, il proprietario le legge.</div>';
-    h += gxCol('14 · Note', 'facoltativo: resta vuota se non hai nulla da aggiungere', C.ambra, g14);
+    h += gxCol('15 · Note', 'facoltativo: resta vuota se non hai nulla da aggiungere', C.ambra, g14);
 
     h += '<div class="vl-azioni">'
       + '<button class="btn btn-outline vl-big" onclick="vlNuova()">Nuova valutazione</button>'
@@ -73703,6 +73720,28 @@ try{
     conferma('Togliere "' + (c.descr || 'questo comparabile') + '" dai comparabili di questa valutazione?', 'Comparabili').then(function(ok){
       if(!ok) return;
       v.comps.splice(i, 1);
+      disegna();
+    });
+  };
+  /* [1 dic 2026] difformità note: testo + costo di sanatoria, scritti a
+     mano da Enzo, mai un controllo automatico. */
+  window.vlDifformita = function(i, campo, val){
+    var v = VL.cur; if(!v || !Array.isArray(v.difformita) || !v.difformita[i]) return;
+    v.difformita[i][campo] = campo === 'costo' ? num(val) : val;
+    if(campo === 'costo') ricalcola();
+  };
+  window.vlDifformitaNuova = function(){
+    var v = VL.cur; if(!v) return;
+    if(!Array.isArray(v.difformita)) v.difformita = [];
+    v.difformita.push({descr:'', costo:0});
+    disegna();
+  };
+  window.vlDifformitaVia = function(i){
+    var v = VL.cur; if(!v || !Array.isArray(v.difformita) || !v.difformita[i]) return;
+    var d = v.difformita[i];
+    conferma('Togliere "' + (d.descr || 'questa difformità') + '" da questa valutazione?', 'Stato di conformità').then(function(ok){
+      if(!ok) return;
+      v.difformita.splice(i, 1);
       disegna();
     });
   };
@@ -74764,7 +74803,12 @@ try{
       if(m.corpoTot){ step.push({et:'A corpo', da:cur, a:cur + m.corpoTot, tipo:'delta', corpo:true}); cur += m.corpoTot; }
       step.push({et:'Valore finale', v:r.valFinale, tipo:'tot', finale:true});
     }
-    var W = 660, H = completa ? 160 : 230, P = 46;
+    /* [1 dic 2026] con molti fattori attivi le etichette sotto l'asse si
+       sovrapponevano: oltre 7 passaggi si inclinano e il grafico diventa
+       un po' più alto, cosi' restano leggibili qualunque sia il numero
+       di caratteristiche corrette. */
+    var affollato = step.length > 7;
+    var W = 660, H = completa ? (affollato ? 210 : 160) : 230, P = 46;
     var tutti = []; step.forEach(function(s){ if(s.tipo === 'tot') tutti.push(s.v); else tutti.push(s.da, s.a); });
     var lo = Math.min.apply(null, tutti) * 0.9, hi = Math.max.apply(null, tutti) * 1.1;
     lo = Math.floor(lo / 10000) * 10000;
@@ -74784,9 +74828,11 @@ try{
       if(tot){ lab = eurK(st.v); col = st.finale ? RP.oro : RP.ardesia; }
       else if(st.corpo){ lab = '+' + eurK(st.a - st.da); col = RP.verde; }
       else { lab = (st.p > 0 ? '+' : '') + nf(st.p, st.p % 1 ? 1 : 0) + '%'; col = st.p > 0 ? RP.verde : RP.rosso; }
+      var etY = affollato ? H - 44 : H - 26, etAncora = ancora(i), etTransform = '';
+      if(affollato){ etAncora = 'end'; etTransform = ' transform="rotate(-40 ' + cx + ' ' + etY + ')"'; }
       s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (st.finale ? 6 : tot ? 5 : 4) + '" fill="' + (tot ? col : col) + '" stroke="#fff" stroke-width="' + (st.finale ? 2.5 : 1.6) + '"/>'
-        + '<text x="' + cx + '" y="' + (cy - 10) + '" font-size="' + (tot ? 11 : 9.5) + '" font-weight="' + (tot ? 800 : 700) + '" fill="' + col + '" text-anchor="' + ancora(i) + '">' + lab + '</text>'
-        + '<text x="' + cx + '" y="' + (H - 26) + '" font-size="9" fill="' + RP.ardesia + '" text-anchor="' + ancora(i) + '">' + sx(st.et) + '</text>';
+        + '<text x="' + cx + '" y="' + (cy - 10) + '" font-size="' + (tot ? 11 : affollato ? 8.5 : 9.5) + '" font-weight="' + (tot ? 800 : 700) + '" fill="' + col + '" text-anchor="' + ancora(i) + '">' + lab + '</text>'
+        + '<text x="' + cx + '" y="' + etY + '" font-size="' + (affollato ? 8 : 9) + '" fill="' + RP.ardesia + '" text-anchor="' + etAncora + '"' + etTransform + '>' + sx(st.et) + '</text>';
     });
     s += '<text x="' + P + '" y="' + (H - 8) + '" font-size="9" fill="' + RP.grigio + '">L\'asse parte da ' + eurK(lo) + ' per rendere leggibili le correzioni.</text>';
     return s + '</svg>';
@@ -75163,6 +75209,37 @@ try{
       return '<div style="border-top-color:' + x.c + '"><div class="e">' + sx(x.t) + '</div><div class="v">' + (x.pre || '') + eur(x.v) + '</div><div class="s">' + sx(x.s) + '</div></div>';
     }).join('') + '</div>';
   }
+  /* [1 dic 2026] Enzo: molti proprietari non si rendono conto di quanto
+     pesino i fattori negativi sulla valutazione. Qui si elencano solo i
+     coefficienti che hanno davvero inciso (p !== 0), con la caratteristica
+     reale rilevata (non un motivo inventato: è la stessa voce scelta
+     nella scheda) e il segno dell'effetto, positivo o negativo. */
+  function riqFattori(m){
+    var attivi = (m.fattori || []).filter(function(f){ return f.p; });
+    if(!attivi.length) return '';
+    return '<h3>Perché il valore è stato corretto</h3>'
+      + '<p class="piccolo" style="margin-top:0">Ogni caratteristica reale dell\'immobile alza o abbassa il valore rispetto alla quotazione base: ecco quali hanno pesato, in positivo o in negativo.</p>'
+      + '<table><tbody>' + attivi.map(function(f){
+          return '<tr><td>' + sx(f.nome) + '</td><td>' + sx(f.voce) + '</td>'
+            + '<td class="n ' + (f.p > 0 ? 'pos' : 'neg') + '"><b>' + pct(f.p) + '</b></td></tr>';
+        }).join('') + '</tbody></table>';
+  }
+  /* [1 dic 2026] difformità catastali/urbanistiche note per l'immobile:
+     solo quelle che Enzo ha scritto lui stesso in scheda, mai un
+     controllo automatico. Se indica un costo di sanatoria, lo sottrae
+     esplicitamente dal valore invece di lasciarlo implicito. */
+  function secDifformita(m){
+    var r = m.rec, list = (r.difformita || []).filter(function(d){ return d && d.descr; });
+    if(!list.length) return '';
+    var totCosto = list.reduce(function(s, d){ return s + (num(d.costo) || 0); }, 0);
+    return '<h3>Stato di conformità</h3>'
+      + '<p class="piccolo" style="margin-top:0">Difformità catastali o urbanistiche note per questo immobile, segnalate prima della pubblicazione per evitare sorprese in fase di rogito.</p>'
+      + '<table><tbody>' + list.map(function(d){
+          return '<tr><td>' + sx(d.descr) + '</td><td class="n">' + (num(d.costo) ? eur(num(d.costo)) + ' stimati di sanatoria' : '—') + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      + (totCosto ? '<p style="margin-top:3mm"><b>Valore al netto della regolarizzazione: ' + eur(Math.max(0, r.valFinale - totCosto)) + '</b> (valore calcolato meno ' + eur(totCosto) + ' di sanatoria stimata).</p>' : '')
+      + '<p class="piccolo">La verifica di conformità nel dettaglio spetta al tecnico incaricato in fase di atto.</p>';
+  }
   /* [17 nov 2026] un coefficiente della sezione 4 (es. "Stato di manutenzione",
      "Piano e ascensore"): la voce scelta dall'agente, non un dato nuovo da
      inventare. re è una RegExp sul nome del coefficiente. */
@@ -75384,8 +75461,14 @@ try{
     var eurMqBase5 = r.supComm ? m.base / r.supComm : num(r.eurMqOmi);
     var parCalc5 = 'Partiamo da ' + nf(r.supComm, 1) + ' m² commerciali × € ' + nf(eurMqBase5, Math.abs(eurMqBase5 - Math.round(eurMqBase5)) >= 0.005 ? 2 : 0) + ' al m²' + (m.mano ? ' (' + sx(m.mano.breve) + ')' : '')
       + ' = ' + eur(m.base) + ', poi correggiamo per le caratteristiche dell\'immobile (coefficiente × ' + nf(r.coeff, 3) + ')' + (m.corpoTot ? ', e sommiamo i valori a corpo' : '') + '.';
-    var p5 = '<section class="pag">' + vHead(m) + vTitle(m, 'Valutazione')
-      + '<div class="vstat3" style="grid-template-columns:repeat(3,1fr)">'
+    /* [1 dic 2026] con molte caratteristiche che correggono il valore (più
+       di 4 attive) il grafico a gradini si allarga per restare leggibile,
+       o quando ci sono difformità note da elencare, la pagina non ci sta
+       più tutta insieme: si separa in due pagine vere solo in questo
+       caso, altrimenti resta una pagina sola come sempre. */
+    var tantiFattori = (m.fattori || []).filter(function(f){ return f.p; }).length > 4
+      || (r.difformita || []).some(function(d){ return d && d.descr; });
+    var secValutazioneA = '<div class="vstat3" style="grid-template-columns:repeat(3,1fr)">'
       + '<div><div class="e">Fascia di valore</div><div class="v" style="font-size:13pt">' + eur(r.forchetta[0]) + ' – ' + eur(r.forchetta[1]) + '</div></div>'
       + '<div><div class="e">Valore centrale</div><div class="v">' + eur(r.valFinale) + '</div></div>'
       + '<div><div class="e">Prezzo di proposta</div><div class="v">' + eur(r.partenza) + '</div></div>'
@@ -75393,12 +75476,18 @@ try{
       + '<h2 style="margin-top:0">Come si arriva al valore</h2>'
       + '<h3 style="margin-top:0">Criterio e superficie di riferimento</h3><p>' + sx(parCalc5) + '</p>'
       + '<div class="riq">' + svgCascata(m, true) + '</div>'
-      + riqMetodi(m)
+      + riqFattori(m);
+    var secValutazioneB = riqMetodi(m)
       + '<h3>Motivazione del prezzo proposto</h3><p>' + (r.commento ? sx(r.commento) : 'Il prezzo di proposta aggiunge un margine di trattativa al valore centrale; il minimo di trattativa (' + eur(r.minimo) + ') è la soglia sotto la quale è consigliabile non scendere.') + '</p>'
+      + secDifformita(m)
       + '<h3>Presupposti e limiti</h3><p class="piccolo">Questo è un valore prudente, costruito sui dati OMI e sui comparabili reali di questa pagina — non il numero più alto possibile per ottenere l\'incarico: un prezzo gonfiato allontana gli acquirenti e allunga i tempi di vendita, un prezzo realistico li avvicina. '
-          + 'Questa valutazione è una stima professionale del valore di mercato, basata sui dati indicati e sulle caratteristiche dichiarate dell\'immobile. Non è una perizia giurata né una stima ai fini fiscali o bancari. Dati al ' + sx(dataTxt) + '.</p>'
-      + FOOT(5) + '</section>';
-    pagine.push(p5);
+          + 'Questa valutazione è una stima professionale del valore di mercato, basata sui dati indicati e sulle caratteristiche dichiarate dell\'immobile. Non è una perizia giurata né una stima ai fini fiscali o bancari. Dati al ' + sx(dataTxt) + '.</p>';
+    if(tantiFattori){
+      pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Valutazione') + secValutazioneA + FOOT(5) + '</section>');
+      pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Come si combina il valore') + secValutazioneB + FOOT(6) + '</section>');
+    } else {
+      pagine.push('<section class="pag">' + vHead(m) + vTitle(m, 'Valutazione') + secValutazioneA + secValutazioneB + FOOT(5) + '</section>');
+    }
 
     /* 6 · EFFICIENZA ENERGETICA E ALLEGATI */
     var ape = r.ape || {};
