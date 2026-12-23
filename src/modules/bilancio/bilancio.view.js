@@ -3741,7 +3741,8 @@ window.__ceInternals = {
       '#ce-wrap .ce-rd-nav{display:flex;gap:6px;flex-wrap:wrap;padding:5px;border:1px solid var(--border);border-radius:13px;background:var(--bg2);margin:12px 0}',
       '#ce-wrap .ce-rd-nav button{flex:1;min-width:132px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:.86rem;font-weight:700;padding:9px 10px;border-radius:9px;cursor:pointer}',
       '#ce-wrap .ce-rd-nav button.on{background:var(--bg);color:var(--brand-dark,#1D4ED8);box-shadow:0 1px 5px rgba(15,23,42,.12)}',
-      '#ce-wrap .ce-rd-second{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}',
+      '#ce-wrap .ce-rd-second{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;margin:0 0 12px}',
+      '#ce-wrap .ce-rd-second-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}',
       '#ce-wrap .ce-rd-second .lab{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--text3)}',
       '#ce-wrap .ce-rd-groups{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:12px 0}',
       '#ce-wrap .ce-rd-groups-h{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}',
@@ -3749,10 +3750,13 @@ window.__ceInternals = {
       '#ce-wrap .ce-rd-groups-h span{font-size:.78rem;color:var(--text3)}',
       '#ce-wrap .ce-rd-group{padding:10px 16px;border-bottom:1px solid var(--border)}',
       '#ce-wrap .ce-rd-group:last-child{border-bottom:0}',
-      '#ce-wrap .ce-rd-group-h{display:flex;justify-content:space-between;gap:12px;font-weight:800;font-size:.86rem;margin-bottom:4px}',
+      '#ce-wrap .ce-rd-group-h{display:flex;justify-content:space-between;gap:12px;font-weight:800;font-size:.86rem;margin-bottom:4px;min-width:0}',
+      '#ce-wrap .ce-rd-group-h span:first-child{min-width:0;overflow-wrap:anywhere;line-height:1.35}',
+      '#ce-wrap .ce-rd-group-h span:last-child{flex:0 0 auto;white-space:nowrap}',
       '#ce-wrap .ce-rd-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px dotted var(--border);font-size:.84rem}',
       '#ce-wrap .ce-rd-row:first-of-type{border-top:0}',
-      '#ce-wrap .ce-rd-row .main{flex:1;min-width:210px}',
+      '#ce-wrap .ce-rd-row .main{flex:1;min-width:210px;overflow-wrap:anywhere;line-height:1.4}',
+      '#ce-wrap .ce-rd-row .btn{flex:0 0 auto}',
       '#ce-wrap .ce-rd-row .meta{display:block;color:var(--text3);font-size:.74rem;margin-top:2px}',
       '#ce-wrap .ce-rd-badge{display:inline-block;padding:2px 7px;border:1px solid var(--border);border-radius:999px;font-size:.7rem;font-weight:700;color:var(--text2);background:var(--bg)}',
       '#ce-wrap .ce-rd-empty{padding:16px;color:var(--text3);font-size:.85rem}',
@@ -3764,11 +3768,12 @@ window.__ceInternals = {
       '#ce-wrap .ce-rd-form-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px!important;align-items:end!important}',
       '#ce-wrap .ce-rd-form-grid>div{min-width:0!important}',
       '#ce-wrap .ce-rd-form .flabel{display:block;margin-bottom:4px}',
-      '#ce-wrap .ce-rd-form .finput,#ce-wrap .ce-rd-form .fselect{width:100%;box-sizing:border-box}',
+      '#ce-wrap .ce-rd-form .finput,#ce-wrap .ce-rd-form .fselect{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}',
+      '#ce-wrap .ce-rd-form #ce-f-chi{padding-right:34px}',
       '#ce-wrap{left:0!important;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:hidden}',
       '#ce-wrap .ce-rd-scroll{padding:12px!important;overflow-x:hidden!important}',
       '#ce-wrap .ce-rd,#ce-wrap .ce-doc{max-width:100%;box-sizing:border-box;overflow-x:hidden}',
-      '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:1fr}#ce-wrap .ce-rd-card .val{white-space:normal;overflow:visible;font-size:1.3rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 100%}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}}'
+      '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:1fr}#ce-wrap .ce-rd-card .val{white-space:normal;overflow:visible;font-size:1.3rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 100%}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}#ce-wrap .ce-rd-second{align-items:flex-start}#ce-wrap .ce-rd-second-group{flex:1 1 100%;align-items:center}#ce-wrap .ce-rd-second .lab{flex:0 0 104px;text-align:left}#ce-wrap .ce-rd-second .ce-rd-seg{flex:1;min-width:0}#ce-wrap .ce-rd-second .ce-rd-seg button{flex:1;padding-left:8px;padding-right:8px}#ce-wrap .ce-rd-group-h{align-items:flex-start}#ce-wrap .ce-rd-form .fselect{font-size:.92rem}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -3821,7 +3826,7 @@ window.__ceInternals = {
       uscite:_ceArr(t.agenzia.uscite+t.personale.uscite), n:t.agenzia.n+t.personale.n};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
-    var sig=['v222',anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
+    var sig=['v223',anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
       voci.map(function(v){return [v.id,v.importo,v.sezione,v.data,v.ambito,v.categoriaSpesa,v.ricorrenza].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
     var old=document.getElementById('ce-separato');
@@ -3864,7 +3869,7 @@ window.__ceInternals = {
     div.id='ce-separato'; div.className='ce-rd'; div.dataset.sig=sig;
     div.innerHTML=''
       +'<div class="ce-rd-head"><div><div class="ce-rd-title">Bilancio</div>'
-      +'<div class="ce-rd-sub">Prima scegli <b>di chi sono i soldi</b>, poi guarda entrate, uscite e saldo. '
+      +'<div class="ce-rd-sub">Prima scegli&nbsp;<b>di chi sono i soldi</b>, poi guarda entrate, uscite e saldo. '
       +'Le card riassumono voci inserite a mano e costi fissi; provvigioni e calcoli automatici restano nel dettaglio contabile sotto.</div></div>'
       +'<div class="ce-rd-controls"><div class="ce-rd-seg" aria-label="Ambito bilancio">'
       +seg('tutti','Tutti')+seg('agenzia','Agenzia')+seg('personale','Personale','personale')+'</div>'
@@ -3882,12 +3887,12 @@ window.__ceInternals = {
       +(ultimoEliminato?'<button class="btn btn-outline" onclick="__ceAnnullaEliminazione()">Annulla eliminazione</button>':'')
       +'</div>'
       +'<div class="ce-rd-nav">'+nav+'</div>'
-      +'<div class="ce-rd-second"><span class="lab">Punto di vista</span><div class="ce-rd-seg">'
+      +'<div class="ce-rd-second"><div class="ce-rd-second-group"><span class="lab">Punto di vista</span><div class="ce-rd-seg">'
       +'<button type="button" class="'+(prosp==='agente'?'on':'')+'" onclick="_ceVaiPros(\'agente\')">Agente</button>'
-      +'<button type="button" class="'+(prosp==='titolare'?'on':'')+'" onclick="_ceVaiPros(\'titolare\')">Titolare</button></div>'
-      +(doc==='economico'?'<span class="lab">Calcolo</span><div class="ce-rd-seg">'
+      +'<button type="button" class="'+(prosp==='titolare'?'on':'')+'" onclick="_ceVaiPros(\'titolare\')">Titolare</button></div></div>'
+      +(doc==='economico'?'<div class="ce-rd-second-group"><span class="lab">Calcolo</span><div class="ce-rd-seg">'
         +[['effettivo','Effettivo'],['provvisorio','Provvisorio'],['confronto','Confronto']].map(function(x){
-          return '<button type="button" class="'+(vista===x[0]?'on':'')+'" onclick="_ceVaiVista(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div>':'')
+          return '<button type="button" class="'+(vista===x[0]?'on':'')+'" onclick="_ceVaiVista(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>':'')
       +'</div>'
       +((doc==='economico'||doc==='cassa')
         ? '<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Voci inserite a mano</b><span>'+ambitoNome+' · raggruppate per categoria</span></div>'
@@ -3896,7 +3901,7 @@ window.__ceInternals = {
       +'<details class="ce-rd-advanced"><summary>Dettagli e opzioni avanzate</summary><div class="ce-rd-advanced-body"></div></details>';
     corpo.insertBefore(div,corpo.firstChild);
     ceRdDecorateOriginal(corpo,div);
-    console.info(LOG,'bilancio redesign v221 inserito',doc,ambitoFiltro);
+    console.info(LOG,'bilancio redesign v223 inserito',doc,ambitoFiltro);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */
@@ -3919,6 +3924,16 @@ window.__ceInternals = {
       var lab=el.parentNode&&el.parentNode.querySelector('label');
       if(lab) lab.textContent=labels[id];
     });
+    var chiSel=document.getElementById('ce-f-chi');
+    if(chiSel){
+      Array.prototype.slice.call(chiSel.options).forEach(function(opt){
+        var full=opt.textContent||'';
+        if(!opt.title) opt.title=full;
+        if(/CARNICELLI/i.test(full)) opt.textContent='Agente Vincenzo';
+        else if(/SERGIO/i.test(full)&&/AGENTE/i.test(full)) opt.textContent='Agente Sergio';
+      });
+      chiSel.title=(chiSel.options[chiSel.selectedIndex]||{}).title||'Di chi è';
+    }
     if(!document.getElementById('ce-f-chi')){
       var chiWrap=document.createElement('div');
       chiWrap.innerHTML='<label class="flabel">Di chi è</label><select class="fselect" id="ce-f-chi"><option value="">Automatico</option><option value="agenzia">Agenzia</option></select>';
@@ -3954,7 +3969,7 @@ window.__ceInternals = {
         var chiEl=document.getElementById('ce-f-chi');
         if(chiEl&&this.value==='agenzia') chiEl.value='agenzia';
       });
-      console.info(LOG,'form voce redesign v221',eid?'modifica':'nuova');
+      console.info(LOG,'form voce redesign v223',eid?'modifica':'nuova');
     }
   }
   try{
@@ -4016,5 +4031,5 @@ window.__ceInternals = {
     });
     if(relevant) apply();
   }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){ console.warn(LOG,'observer',e); }
-  window.__ceRedesignRender=function(){ bilancioPanel(); formExtra(); }; console.info(LOG,'patch attiva v221');
+  window.__ceRedesignRender=function(){ bilancioPanel(); formExtra(); }; console.info(LOG,'patch attiva v223');
 })();
