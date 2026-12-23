@@ -4033,3 +4033,255 @@ window.__ceInternals = {
   }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){ console.warn(LOG,'observer',e); }
   window.__ceRedesignRender=function(){ bilancioPanel(); formExtra(); }; console.info(LOG,'patch attiva v223');
 })();
+
+/* ═══ v225: fiducia dati + prossima azione + match richieste ═══
+   Runtime patch in modulo già caricato. Sola lettura/segnalazione:
+   nessun record cancellato o fuso automaticamente. */
+(function(){
+  if(window.__v225Patch) return; window.__v225Patch=true;
+  var LOG='[v225]';
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function Dd(){return window.D||{};}
+  function arr(k){var v=Dd()[k];return Array.isArray(v)?v:[];}
+  function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+  function tel9(t){var x=String(t||'').replace(/\D/g,'');return x.length<6?'':x.slice(-9);}
+  function d10(x){if(!x)return '';var s=String(x).slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';}
+  function oggi(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function eur(n){n=Number(n)||0;return '€ '+n.toLocaleString('it-IT',{maximumFractionDigits:0});}
+  function toast(m,c){try{window.showToast&&window.showToast(m,'',c||'#D97706');}catch(e){}}
+  function goSec(s){try{if(window.sbGo)window.sbGo(s);else if(window.go)window.go(s);}catch(e){}}
+  window.__v225Go=goSec;
+
+  function style(){
+    if(document.getElementById('v225-style'))return;
+    var st=document.createElement('style');st.id='v225-style';
+    st.textContent=[
+      '.v225{font-family:inherit;margin:0 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text)}',
+      '.v225 h3{margin:0 0 4px;font-size:.95rem}.v225 .sub{font-size:.78rem;color:var(--text3);margin-bottom:8px}',
+      '.v225-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}',
+      '.v225-box{border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--bg)}',
+      '.v225-box b.t{display:block;font-size:.8rem;margin-bottom:4px}.v225-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-top:1px solid var(--border);font-size:.8rem}',
+      '.v225-row:first-of-type{border-top:0}.v225-row .main{flex:1;min-width:150px}.v225 .meta{display:block;color:var(--text3);font-size:.72rem}',
+      '.v225-badge{font-size:.68rem;font-weight:800;border:1px solid var(--border);border-radius:999px;padding:1px 7px;white-space:nowrap}',
+      '.v225 .warn{color:#B45309}.v225 .bad{color:#B91C1C}.v225 .ok{color:#15803D}',
+      '.v225-filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.v225-filters input,.v225-filters select{padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.8rem}',
+      '@media(max-width:640px){.v225{padding:8px}.v225-grid{grid-template-columns:1fr}}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  /* 1) Sync guard + doppioni segnalati */
+  var lastWarn=0;
+  function syncInfo(){
+    var s=window._cloudSyncStatus||{state:'idle'};
+    var label=s.state==='ok'?'Sincronizzato':s.state==='syncing'?'Sincronizzazione…':s.state==='error'?'Errore sync — aggiorna prima di modificare':'Sync da verificare';
+    var cls=s.state==='ok'?'ok':s.state==='error'?'bad':'warn';
+    return {s:s,label:label,cls:cls};
+  }
+  function dupGroups(){
+    var out=[];
+    function scan(list,label,keyFn,nameFn){
+      var map={};
+      list.forEach(function(r,i){if(!r||r.eliminata||r.archiviato)return;var k=keyFn(r);if(!k)return;(map[k]=map[k]||[]).push(nameFn(r,i));});
+      Object.keys(map).forEach(function(k){if(map[k].length>1)out.push({label:label,key:k,names:map[k]});});
+    }
+    scan(arr('clienti'),'Clienti stesso telefono',function(c){return tel9(c.tel||c.telefono);},function(c){return c.nome||'(senza nome)';});
+    scan(arr('clienti'),'Clienti stessa email',function(c){return norm(c.email);},function(c){return c.nome||'(senza nome)';});
+    scan(arr('immobili'),'Immobili stesso indirizzo',function(im){var a=norm((im.indirizzo||'')+' '+(im.comune||''));return a.length>8?a:'';},function(im){return (im.ref?'Ref.'+im.ref+' ':'')+(im.indirizzo||im.tipo||'Immobile');});
+    scan(arr('richieste'),'Richieste stesso contatto',function(r){var t=tel9(r.tel||r.telefono);return t?t+'|'+norm(r.comune):'';},function(r){return r.nome||r.cliente||'(senza nome)';});
+    return out;
+  }
+  function installSyncGuard(){
+    if(window.__v225SaveWrapped||typeof window.saveD!=='function')return;
+    var orig=window.saveD;
+    window.saveD=function(){
+      var info=syncInfo();
+      if(info.s.state==='error'&&Date.now()-lastWarn>60000){
+        lastWarn=Date.now();
+        toast('Sync in errore: salvataggio locale, aggiorna dal cloud prima di modificare da un altro dispositivo','#DC2626');
+        console.warn(LOG,'saveD con sync error: nessun blocco, avviso anti-doppioni');
+      }
+      return orig.apply(this,arguments);
+    };
+    window.__v225SaveWrapped=true;
+  }
+
+  /* 2) Prossima azione */
+  function nextActions(){
+    var og=oggi(),items=[];
+    try{
+      (window.ctTutti?window.ctTutti():[]).forEach(function(v){
+        if(v.stato==='scaduto'||v.stato==='oggi'||(v.prossimo&&v.prossimo.fonte==='regola'&&v.ritardo>=-2)){
+          items.push({kind:'Cliente',name:v.nome,why:(v.stato==='scaduto'?'Contatto scaduto':v.stato==='oggi'?'Da contattare oggi':'Nessuna data decisa')+' · '+(v.motivo||''),tel:v.tel,idx:v.idx,uuid:v.uuid,prio:v.ritardo||0});
+        }
+      });
+    }catch(e){}
+    arr('richieste').forEach(function(r,i){
+      if(!r||r.eliminata||r.archiviata||r.archiviato)return;
+      var st=norm(r.stato);if(['chiusa','archiviata','annullata','vendita','conclusa'].indexOf(st)>=0)return;
+      var next=d10(r.prossimaAzioneData||r.followup||r.dataFollowup||r.prossimoContatto);
+      if(!next||next<=og)items.push({kind:'Richiesta',name:r.nome||r.cliente||'(senza nome)',why:(!next?'Senza prossima azione':'Prossima azione scaduta')+' · '+([r.tipo,r.comune,r.zone].filter(Boolean).join(' · ')||'richiesta aperta'),tel:r.tel||r.telefono,sec:'richieste',prio:next?10:5});
+    });
+    arr('pratiche').forEach(function(p){
+      if(!p||p.eliminata||p.archiviato)return;
+      var st=norm(p.stato);if(st!=='proposta'&&st!=='trattativa')return;
+      var scad=d10(p.scadProp),rog=d10(p.drogito);
+      var why=scad&&scad<og?'Scadenza proposta passata':(!rog?'Rogito da fissare':(!p.prossimaAzione?'Senza prossima azione':''));
+      if(why)items.push({kind:'Pratica',name:p.acquirente||p.venditore||p.descr||'Pratica',why:why+(scad?' · scadenza '+scad:''),tel:p.telAcq||p.telefono,sec:'pratiche',prio:scad&&scad<og?20:8});
+    });
+    return items.sort(function(a,b){return b.prio-a.prio;});
+  }
+  window.__v225Cliente=function(idx,uuid){
+    try{if(window.ctApri){window.ctApri(uuid||idx,'contatto');return;}}catch(e){}
+    goSec('clienti');
+  };
+
+  /* 5) Sicurezza checklist */
+  function securityItems(){
+    var u=window._currentUser||{};
+    var email=u.email||u.user||'';
+    var backupTxt='';
+    try{
+      var el=document.querySelector('[id*="backup" i],[class*="backup" i]');
+      backupTxt=el?String(el.textContent||'').trim().slice(0,80):'';
+    }catch(e){}
+    return [
+      {ok:!!email,label:'Email account presente',note:email?'Account con email registrata':'Aggiungi email admin per recupero accesso'},
+      {ok:false,label:'2FA da verificare',note:'Attiva verifica in due passaggi su account email/GitHub/Meta'},
+      {ok:!!backupTxt,label:'Backup visibile',note:backupTxt||'Controlla Backup e punti di ripristino'},
+      {ok:syncInfo().s.state==='ok',label:'Sync cloud',note:syncInfo().label}
+    ];
+  }
+
+  function dashboardPanel(){
+    var sec=document.getElementById('sec-dashboard');if(!sec)return;
+    style();
+    var old=document.getElementById('v225-oggi');
+    var info=syncInfo(),dups=dupGroups(),acts=nextActions(),secItems=securityItems();
+    var sig=[info.label,dups.length,acts.length,acts.slice(0,5).map(function(a){return a.kind+a.name;}).join('|')].join('~');
+    if(old&&old.dataset.sig===sig)return;
+    if(old)old.remove();
+    var div=document.createElement('div');div.id='v225-oggi';div.className='v225';div.dataset.sig=sig;
+    div.innerHTML='<h3>Oggi · fiducia dati e prossime azioni</h3><div class="sub">Controlli automatici in sola lettura: niente cancellazioni, solo segnalazioni.</div>'
+      +'<div class="v225-grid">'
+      +'<div class="v225-box"><b class="t">Sync anti-doppioni</b><div class="v225-row"><span class="main"><b class="'+info.cls+'">'+esc(info.label)+'</b><span class="meta">Se lavori da due dispositivi, aggiorna dal cloud prima di modificare.</span></span><button class="btn btn-outline btn-sm" onclick="window.forzaSyncCloud&&forzaSyncCloud()">Aggiorna cloud</button></div>'
+      +(dups.length?dups.slice(0,5).map(function(g){return '<div class="v225-row"><span class="main"><b class="warn">'+esc(g.label)+'</b><span class="meta">'+esc(g.names.slice(0,4).join(' · '))+'</span></span><span class="v225-badge">'+g.names.length+' simili</span></div>';}).join(''):'<div class="v225-row"><span class="main ok">Nessun doppione evidente</span></div>')
+      +'</div>'
+      +'<div class="v225-box"><b class="t">Prossima azione obbligatoria ('+acts.length+')</b>'
+      +(acts.length?acts.slice(0,8).map(function(a){
+          var tel=String(a.tel||'').replace(/\D/g,'');
+          return '<div class="v225-row"><span class="main"><b>'+esc(a.kind)+': '+esc(a.name)+'</b><span class="meta">'+esc(a.why)+'</span></span>'
+            +(tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(tel)+'">Chiama</a><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="https://wa.me/'+esc(tel.length===10?'39'+tel:tel)+'">WhatsApp</a>':'')
+            +(a.kind==='Cliente'?'<button class="btn btn-primary btn-sm" onclick="__v225Cliente('+Number(a.idx||0)+',\''+esc(a.uuid||'')+'\')">Registra</button>':'<button class="btn btn-primary btn-sm" onclick="__v225Go(\''+esc(a.sec||'dashboard')+'\')">Apri</button>')
+            +'</div>';
+        }).join(''):'<div class="v225-row"><span class="main ok">Nessuna azione scaduta o mancante</span></div>')
+      +'</div>'
+      +'<div class="v225-box"><b class="t">Sicurezza</b>'
+      +secItems.map(function(x){return '<div class="v225-row"><span class="main"><b class="'+(x.ok?'ok':'warn')+'">'+(x.ok?'✓ ':'! ')+esc(x.label)+'</b><span class="meta">'+esc(x.note)+'</span></span></div>';}).join('')
+      +'<div class="v225-row"><button class="btn btn-outline btn-sm" onclick="__v225Go(\'backup\')">Backup</button></div></div>'
+      +'</div>';
+    sec.insertBefore(div,sec.firstChild);
+  }
+
+  /* 3) Richieste: filtri + match */
+  var reqFilter={zona:'',budget:'',fonte:'',contatto:''};
+  window.__v225ReqFilter=function(k,v){reqFilter[k]=v;richiestePanel(true);};
+  function immAttivi(){
+    return arr('immobili').map(function(im,i){return {im:im,i:i};}).filter(function(x){
+      var im=x.im;if(!im||im.eliminata)return false;
+      var st='';try{st=window.statoImmobileEff?String(window.statoImmobileEff(im,x.i)).toLowerCase():String(im.stato||'').toLowerCase();}catch(e){st=String(im.stato||'').toLowerCase();}
+      return st==='attivo'||st==='proposta';
+    });
+  }
+  function matchFor(r){
+    var scored=immAttivi().map(function(x){
+      var im=x.im,score=0,why=[];
+      var prezzo=Number(im.prezzo)||0;
+      if(r.comune&&norm(im.comune)===norm(r.comune)){score+=35;why.push('comune');}
+      if(r.zone&&norm((im.zona||'')+' '+(im.indirizzo||'')).indexOf(norm(r.zone).split(' ')[0])>=0){score+=20;why.push('zona');}
+      if(r.tipo&&norm(im.tipo).indexOf(norm(r.tipo).split(' ')[0])>=0){score+=20;why.push('tipo');}
+      if(prezzo&&(!r.bmax||prezzo<=Number(r.bmax)*1.1)&&(!r.bmin||prezzo>=Number(r.bmin)*0.8)){score+=20;why.push('budget');}
+      if(r.mq&&Number(im.mq||im.superficie)>=Number(r.mq)){score+=5;why.push('mq');}
+      return {im:im,score:score,why:why};
+    }).filter(function(x){return x.score>=35;}).sort(function(a,b){return b.score-a.score;});
+    return scored;
+  }
+  function lastContact(r){
+    var d=d10(r.ultimoContatto||r.dataUltimoContatto||r.data);
+    try{
+      if(window.ctCliente&&(r.cliUuid||r.cliRef!=null)){
+        var v=window.ctCliente(r.cliUuid||r.cliRef);
+        if(v&&v.ultimo&&v.ultimo.data)d=v.ultimo.data;
+      }
+    }catch(e){}
+    return d;
+  }
+  function richiestePanel(force){
+    var sec=document.getElementById('sec-richieste');if(!sec)return;
+    style();
+    var old=document.getElementById('v225-richieste');
+    if(old&&!force&&old.dataset.ready)return;
+    var fonti=[];arr('richieste').forEach(function(r){if(r&&r.fonte&&fonti.indexOf(r.fonte)<0)fonti.push(r.fonte);});
+    var list=arr('richieste').filter(function(r){
+      if(!r||r.eliminata||r.archiviata||r.archiviato)return false;
+      var st=norm(r.stato);if(['chiusa','archiviata','annullata','vendita','conclusa'].indexOf(st)>=0)return false;
+      if(reqFilter.zona&&norm((r.comune||'')+' '+(r.zone||'')).indexOf(norm(reqFilter.zona))<0)return false;
+      if(reqFilter.budget&&r.bmax&&Number(r.bmax)>Number(reqFilter.budget))return false;
+      if(reqFilter.fonte&&r.fonte!==reqFilter.fonte)return false;
+      if(reqFilter.contatto){var d=lastContact(r);var days=d?Math.floor((Date.parse(oggi())-Date.parse(d))/86400000):9999;if(days<Number(reqFilter.contatto))return false;}
+      return true;
+    });
+    var html='<h3>Richieste · filtri e match immobili</h3><div class="sub">Match calcolato su comune, zona, tipo, budget e mq. Verifica sempre scheda e disponibilità.</div>'
+      +'<div class="v225-filters"><input placeholder="Zona/comune" value="'+esc(reqFilter.zona)+'" oninput="__v225ReqFilter(\'zona\',this.value)">'
+      +'<input type="number" placeholder="Budget max cliente" value="'+esc(reqFilter.budget)+'" onchange="__v225ReqFilter(\'budget\',this.value)">'
+      +'<select onchange="__v225ReqFilter(\'fonte\',this.value)"><option value="">Tutte le fonti</option>'+fonti.map(function(f){return '<option '+(reqFilter.fonte===f?'selected':'')+' value="'+esc(f)+'">'+esc(f)+'</option>';}).join('')+'</select>'
+      +'<select onchange="__v225ReqFilter(\'contatto\',this.value)"><option value="">Ultimo contatto: tutti</option><option value="7" '+(reqFilter.contatto==='7'?'selected':'')+'>Da 7+ giorni</option><option value="15" '+(reqFilter.contatto==='15'?'selected':'')+'>Da 15+ giorni</option><option value="30" '+(reqFilter.contatto==='30'?'selected':'')+'>Da 30+ giorni</option></select></div>'
+      +(list.length?list.slice(0,20).map(function(r){
+          var m=matchFor(r),best=m[0];
+          return '<div class="v225-row"><span class="main"><b>'+esc(r.nome||r.cliente||'(senza nome)')+'</b> · '+esc([r.tipo,r.comune,r.zone].filter(Boolean).join(' · ')||'richiesta')
+            +'<span class="meta">Budget '+(r.bmax?eur(r.bmax):'n.d.')+' · fonte '+esc(r.fonte||'n.d.')+' · ultimo contatto '+(lastContact(r)||'mai')+'</span>'
+            +(best?'<span class="meta">Miglior match: '+esc((best.im.ref?'Ref.'+best.im.ref+' ':'')+(best.im.tipo||'Immobile')+' '+(best.im.comune||'')+' · '+eur(best.im.prezzo)+' · '+best.why.join(', '))+'</span>':'<span class="meta">Nessun match forte</span>')
+            +'</span><span class="v225-badge">'+m.length+' match</span></div>';
+        }).join(''):'<div class="v225-row"><span class="main">Nessuna richiesta con questi filtri</span></div>');
+    if(old){old.innerHTML=html;old.dataset.ready='1';return;}
+    var div=document.createElement('div');div.id='v225-richieste';div.className='v225';div.dataset.ready='1';div.innerHTML=html;
+    var bar=sec.querySelector('.filter-bar');
+    if(bar&&bar.parentNode)bar.parentNode.insertBefore(div,bar.nextSibling);else sec.insertBefore(div,sec.firstChild);
+  }
+
+  /* 4) Agenda: etichette chiare 31/12 */
+  function agendaLabels(){
+    document.querySelectorAll('body *').forEach(function(el){
+      if(el.children.length||!el.textContent)return;
+      var t=el.textContent;
+      var m=t.match(/^(\d+)\s+scadenze incarico$/i);
+      if(m)el.textContent=m[1]+' incarichi in scadenza — verifica rinnovi/date reali';
+      else if(/31\s*dic/i.test(t)&&/scadenz/i.test(t)&&t.indexOf('fine anno')<0&&t.length<90)
+        el.textContent=t+' · fine anno: controlla se è data reale o default';
+    });
+  }
+
+  function backupPanel(){
+    var sec=document.getElementById('sec-backup');if(!sec||document.getElementById('v225-sicurezza'))return;
+    style();
+    var div=document.createElement('div');div.id='v225-sicurezza';div.className='v225';
+    div.innerHTML='<h3>Checklist sicurezza</h3><div class="sub">Controllo manuale, nessuna credenziale cambiata.</div>'
+      +securityItems().map(function(x){return '<div class="v225-row"><span class="main"><b class="'+(x.ok?'ok':'warn')+'">'+(x.ok?'✓ ':'! ')+esc(x.label)+'</b><span class="meta">'+esc(x.note)+'</span></span></div>';}).join('');
+    sec.insertBefore(div,sec.firstChild);
+  }
+
+  var scheduled=false;
+  function apply(){
+    if(scheduled)return;scheduled=true;
+    setTimeout(function(){
+      scheduled=false;
+      try{installSyncGuard();dashboardPanel();richiestePanel(false);backupPanel();agendaLabels();}catch(e){console.warn(LOG,e);}
+    },250);
+  }
+  apply();
+  var tries=0,timer=setInterval(function(){apply();if(++tries>=40)clearInterval(timer);},1500);
+  try{new MutationObserver(function(muts){
+    if(muts.some(function(m){return !(m.target&&m.target.closest&&m.target.closest('#v225-oggi,#v225-richieste,#v225-sicurezza')); }))apply();
+  }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  console.info(LOG,'patch attiva v225');
+})();
