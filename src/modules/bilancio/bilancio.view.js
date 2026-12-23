@@ -4285,3 +4285,296 @@ window.__ceInternals = {
   }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
   console.info(LOG,'patch attiva v225');
 })();
+
+/* ═══ v226: qualità schede, visite, report, pubblicazione, template ═══
+   Runtime patch compatta. Nessuna integrazione inventata: portali/social
+   letti dal piano marketing già in scheda; template copiati/aperti e
+   registrati solo in locale; doppioni solo segnalati/confrontati. */
+(function(){
+  if(window.__v226Patch) return; window.__v226Patch=true;
+  var LOG='[v226]';
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function Dd(){return window.D||{};}
+  function arr(k){var v=Dd()[k];return Array.isArray(v)?v:[];}
+  function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+  function num(x){var n=parseFloat(String(x==null?'':x).replace(/\./g,'').replace(',','.'));return isNaN(n)?0:n;}
+  function eur(n){n=num(n);return n?'€ '+n.toLocaleString('it-IT',{maximumFractionDigits:0}):'prezzo n.d.';}
+  function oggi(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function toast(m,c){try{window.showToast&&window.showToast(m,'',c||'#15803D');}catch(e){}}
+  function telClean(t){var x=String(t||'').replace(/\D/g,'');return x.length===10?'39'+x:x;}
+  function copyText(t,msg){
+    function done(){toast(msg||'Testo copiato');}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(){fallback();});}
+    else fallback();
+    function fallback(){var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){toast('Copia non riuscita','#DC2626');}ta.remove();}
+  }
+  function style(){
+    if(document.getElementById('v226-style'))return;
+    var st=document.createElement('style');st.id='v226-style';
+    st.textContent=[
+      '.v226{font-family:inherit;margin:0 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text)}',
+      '.v226 h3{margin:0 0 3px;font-size:.95rem}.v226 .sub{font-size:.78rem;color:var(--text3);margin-bottom:8px}',
+      '.v226-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}',
+      '.v226-box{border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--bg);min-width:0}',
+      '.v226-box b.t{display:block;font-size:.8rem;margin-bottom:4px}.v226-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-top:1px solid var(--border);font-size:.8rem}',
+      '.v226-row .main{flex:1;min-width:150px}.v226 .meta{display:block;color:var(--text3);font-size:.72rem}',
+      '.v226-badge{font-size:.68rem;font-weight:800;border:1px solid var(--border);border-radius:999px;padding:1px 7px;white-space:nowrap}',
+      '.v226 .warn{color:#B45309}.v226 .bad{color:#B91C1C}.v226 .ok{color:#15803D}',
+      '.v226 select,.v226 input,.v226 textarea{padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.8rem;max-width:100%}',
+      '.v226 textarea{width:100%;box-sizing:border-box;min-height:58px}.v226 .tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}',
+      '.v226 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px}.v226 .cmp div{border:1px solid var(--border);border-radius:8px;padding:6px;font-size:.74rem;overflow-wrap:anywhere}',
+      '@media(max-width:640px){.v226{padding:8px}.v226-grid{grid-template-columns:1fr}.v226 .cmp{grid-template-columns:1fr}.mob-more-grid{padding-bottom:76px}}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+  function immLabel(im,i){return ((im&&im.ref)?'Ref.'+im.ref+' · ':'')+((im&&im.tipo)||'Immobile')+((im&&im.comune)?' · '+im.comune:'')+((im&&im.zona)?' · '+im.zona:'');}
+  function immAttivo(im,i){
+    if(!im||im.eliminata)return false;
+    var st='';try{st=window.statoImmobileEff?String(window.statoImmobileEff(im,i)).toLowerCase():String(im.stato||'').toLowerCase();}catch(e){st=String(im.stato||'').toLowerCase();}
+    return ['attivo','proposta','in vendita'].indexOf(st)>=0;
+  }
+  function docsMissing(im){
+    var labels=window.DOCS_LABELS||['Atto di proprietà / Rogito','Visura catastale aggiornata','Planimetria catastale','APE — Attestato di Prestazione Energetica','Visura ipotecaria','Documenti d’identità e codice fiscale'];
+    var ck=(im&&im.docsChecklist)||{};
+    return labels.map(function(l,ix){return {label:l,ok:ck[ix]===true};}).filter(function(d){return !d.ok;}).map(function(d){return d.label;});
+  }
+  function mqInText(im){
+    var txt=String((im&&im.descrizione)||'')+' '+String((im&&im.note)||'');
+    var out=[],m,re=/(\d{2,4})\s*(?:m²|mq|metri quadri)/gi;
+    while((m=re.exec(txt))!==null)out.push(Number(m[1]));
+    return out;
+  }
+  function qualityIssues(im,i){
+    var out=[],mq=num(im.mq||im.superficie),prezzo=num(im.prezzo),val=num(im.valutazione);
+    if(!mq)out.push({lvl:'bad',txt:'Superficie mancante'});
+    var mentions=mqInText(im);
+    if(mq&&mentions.length&&mentions.every(function(x){return Math.abs(x-mq)>Math.max(8,mq*0.1);}))
+      out.push({lvl:'warn',txt:'Mq scheda '+mq+' ≠ descrizione '+mentions.join('/')});
+    if(!prezzo)out.push({lvl:'bad',txt:'Prezzo mancante'});
+    if(mq&&prezzo&&(prezzo/mq<300||prezzo/mq>12000))out.push({lvl:'warn',txt:'€/m² da verificare: '+eur(prezzo/mq)+'/m²'});
+    if(val>100)out.push({lvl:'bad',txt:'Valutazione fuori scala: '+val+'/100'});
+    else if(val>0&&val<=10)out.push({lvl:'warn',txt:'Valutazione '+val+': sembra /10, scheda usa /100'});
+    if(!im.comune)out.push({lvl:'warn',txt:'Comune mancante'});
+    if(!im.indirizzo&&!im.zona)out.push({lvl:'warn',txt:'Zona/indirizzo mancanti'});
+    if(!im.telefono&&!im.email)out.push({lvl:'warn',txt:'Contatto proprietario mancante'});
+    var miss=docsMissing(im);
+    if(miss.length)out.push({lvl:miss.length>7?'bad':'warn',txt:miss.length+' documenti mancanti'});
+    return out;
+  }
+  var CHANNELS=[['immobiliare','Immobiliare.it'],['idealista','Idealista'],['casait','Casa.it'],['subito','Subito.it'],['trovacasa','TrovaCasa'],['tecnocasa','Sito agenzia'],['facebook','Facebook'],['instagram','Instagram'],['whatsapp','WhatsApp'],['newsletter','Newsletter'],['cartelloImm','Cartello'],['volantini','Volantini'],['openHouse','Open House']];
+  function channels(im){
+    var m=(im&&im.mkt)||{};
+    return CHANNELS.map(function(c){return {key:c[0],label:c[1],on:m[c[0]]===true};});
+  }
+  function visitsFor(im,i){
+    return arr('visite').filter(function(v){
+      if(!v)return false;
+      if(im&&im.uuid&&v.immUuid)return v.immUuid===im.uuid;
+      return parseInt(v.immRef)===i;
+    }).sort(function(a,b){return String(b.data||'').localeCompare(String(a.data||''));});
+  }
+  function outcome(v){
+    var o=(v&&v.esitoStrutturato)||{},p=(v&&v.profiloAcq)||{};
+    return {interesse:num(o.interesse||p.interesse),obiezioni:o.obiezioni||'',followup:o.followup||p.prossimo||'',followupData:o.followupData||p.prossimoData||''};
+  }
+  function ownerReport(im,i){
+    var vs=visitsFor(im,i),outs=vs.map(outcome),rated=outs.filter(function(o){return o.interesse>0;});
+    var avg=rated.length?(rated.reduce(function(s,o){return s+o.interesse;},0)/rated.length).toFixed(1):'n.d.';
+    var feedback=vs.map(function(v){return String(v.feedback||'').trim();}).filter(Boolean).slice(0,5);
+    var obiezioni=outs.map(function(o){return o.obiezioni;}).filter(Boolean).slice(0,5);
+    var ch=channels(im).filter(function(c){return c.on;}).map(function(c){return c.label;});
+    var miss=docsMissing(im),issues=qualityIssues(im,i);
+    var days=im.dataIns?Math.max(0,Math.floor((Date.parse(oggi())-Date.parse(String(im.dataIns).slice(0,10)))/86400000)):null;
+    var next=miss.length?'Completare documenti: '+miss.slice(0,3).join(', ')+'.':
+      (vs.length===0?'Aumentare visibilità e fissare prime visite.':
+      (rated.length&&Number(avg)<=2.5?'Valutare prezzo/presentazione: interesse medio basso.':'Richiamare i più interessati e proporre secondo appuntamento.'));
+    return 'Report proprietario — '+immLabel(im,i)+'\n'+
+      'Prezzo attuale: '+eur(im.prezzo)+(num(im.mq)?' · '+num(im.mq)+' m² · '+eur(num(im.prezzo)/num(im.mq))+'/m²':'')+'\n'+
+      (days!==null?'Giorni in gestione: '+days+'\n':'')+
+      'Visite registrate: '+vs.length+' · Interesse medio: '+avg+'/5\n'+
+      'Canali attivi: '+(ch.length?ch.join(', '):'nessuno segnato in scheda')+'\n'+
+      (feedback.length?'Feedback visite:\n- '+feedback.join('\n- ')+'\n':'Feedback visite: nessuno registrato.\n')+
+      (obiezioni.length?'Obiezioni principali:\n- '+obiezioni.join('\n- ')+'\n':'')+
+      (issues.length?'Punti da sistemare: '+issues.map(function(x){return x.txt;}).join('; ')+'.\n':'Scheda: nessun problema evidente.\n')+
+      'Prossimo passo consigliato: '+next+'\nVincenzo Carnicelli · Frimm Capital Casa Paestum · 393 297 0082';
+  }
+  function docsRequest(im,i){
+    var miss=docsMissing(im);
+    return 'Buongiorno, per completare la scheda di vendita '+(im.tipo||'dell’immobile')+(im.comune?' a '+im.comune:'')+
+      ' mi servono questi documenti:\n'+(miss.length?miss.map(function(d){return '- '+d;}).join('\n'):'- nessun documento mancante in checklist')+
+      '\nPuò inviarmi foto leggibili o PDF qui su WhatsApp. Grazie, Vincenzo Carnicelli · Frimm Capital Casa Paestum · 393 297 0082';
+  }
+  function templateText(kind,im,i){
+    var base=immLabel(im,i)+' · '+eur(im.prezzo);
+    if(kind==='documenti')return docsRequest(im,i);
+    if(kind==='report')return ownerReport(im,i);
+    if(kind==='visita')return 'Buongiorno, le confermo la visita per '+base+'. Se deve spostarla mi scriva pure qui. Vincenzo Carnicelli · 393 297 0082';
+    if(kind==='followup')return 'Buongiorno, ripensavo alla visita di '+base+': cosa l’ha convinta di più e cosa invece la frena? Così le propongo solo alternative in linea. Vincenzo';
+    if(kind==='prezzo')return 'Buongiorno, aggiornamento su '+base+': le visite e i feedback raccolti ci aiutano a capire se prezzo e presentazione sono allineati al mercato. Ne parliamo con calma? Vincenzo Carnicelli · 393 297 0082';
+    return 'Buongiorno, novità su '+base+'. Vuole che le invii dettagli e foto? Vincenzo Carnicelli · Frimm Capital Casa Paestum · 393 297 0082';
+  }
+  function logTemplate(kind,channel,im,i){
+    try{
+      var key='v226-template-log',log=JSON.parse(localStorage.getItem(key)||'[]');
+      log.unshift({data:new Date().toISOString(),tipo:kind,canale:channel,immobile:immLabel(im,i)});
+      localStorage.setItem(key,JSON.stringify(log.slice(0,50)));
+    }catch(e){}
+  }
+  function templateLog(){
+    try{return JSON.parse(localStorage.getItem('v226-template-log')||'[]');}catch(e){return [];}
+  }
+  var selectedImm=0;
+  window.__v226Imm=function(v){selectedImm=Number(v)||0;immobiliPanel(true);};
+  window.__v226Copy=function(kind){
+    var im=arr('immobili')[selectedImm];if(!im)return;
+    copyText(templateText(kind,im,selectedImm),'Template copiato');logTemplate(kind,'copia',im,selectedImm);setTimeout(function(){immobiliPanel(true);},350);
+  };
+  window.__v226Whats=function(kind){
+    var im=arr('immobili')[selectedImm];if(!im)return;
+    var tel=telClean(im.telefono),txt=encodeURIComponent(templateText(kind,im,selectedImm));
+    logTemplate(kind,'whatsapp',im,selectedImm);
+    window.open(tel?'https://wa.me/'+tel+'?text='+txt:'https://wa.me/?text='+txt,'_blank','noopener');
+  };
+  window.__v226Email=function(kind){
+    var im=arr('immobili')[selectedImm];if(!im)return;
+    logTemplate(kind,'email',im,selectedImm);
+    location.href='mailto:'+encodeURIComponent(im.email||'')+'?subject='+encodeURIComponent('Aggiornamento immobile '+immLabel(im,selectedImm))+'&body='+encodeURIComponent(templateText(kind,im,selectedImm));
+  };
+  function dupCompare(){
+    var groups=[];
+    function scan(list,label,keyFn,fields){
+      var map={};
+      list.forEach(function(r,i){if(!r||r.eliminata||r.archiviato)return;var k=keyFn(r);if(!k)return;(map[k]=map[k]||[]).push({r:r,i:i});});
+      Object.keys(map).forEach(function(k){if(map[k].length>1)groups.push({label:label,items:map[k].slice(0,2),fields:fields});});
+    }
+    scan(arr('clienti'),'Clienti stesso telefono',function(c){var t=String(c.tel||c.telefono||'').replace(/\D/g,'');return t.length>=6?t.slice(-9):'';},['nome','tel','email','comune']);
+    scan(arr('immobili'),'Immobili stesso indirizzo',function(im){var a=norm((im.indirizzo||'')+' '+(im.comune||''));return a.length>8?a:'';},['ref','tipo','indirizzo','comune','prezzo','mq','stato']);
+    scan(arr('visite'),'Visite stesso immobile/data/ora',function(v){return v.data&&v.ora?String(v.immRef)+'|'+v.data+'|'+v.ora:'';},['cliente','data','ora','esito','feedback']);
+    return groups;
+  }
+  function immobiliPanel(force){
+    var sec=document.getElementById('sec-immobili');if(!sec)return;
+    style();
+    var old=document.getElementById('v226-immobili');
+    var ims=arr('immobili').map(function(im,i){return {im:im,i:i,issues:qualityIssues(im,i)};}).filter(function(x){return immAttivo(x.im,x.i);});
+    if(!ims.length)return;
+    if(!ims.some(function(x){return x.i===selectedImm;}))selectedImm=ims[0].i;
+    var sig=ims.map(function(x){return x.i+':'+x.issues.length;}).join('|')+'~'+selectedImm+'~'+templateLog().length;
+    if(old&&!force&&old.dataset.sig===sig)return;
+    var sel=arr('immobili')[selectedImm],ch=channels(sel),miss=docsMissing(sel),log=templateLog();
+    var worst=ims.slice().sort(function(a,b){return b.issues.length-a.issues.length;}).slice(0,6);
+    var dups=dupCompare().slice(0,4);
+    var html='<h3>Qualità scheda · pubblicazione · report</h3><div class="sub">Controlli automatici e testi pronti. Nessuna pubblicazione o cancellazione automatica.</div>'
+      +'<div class="tools"><select onchange="__v226Imm(this.value)" aria-label="Immobile">'
+      +ims.map(function(x){return '<option value="'+x.i+'" '+(x.i===selectedImm?'selected':'')+'>'+esc(immLabel(x.im,x.i))+'</option>';}).join('')+'</select>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v226Copy(\'documenti\')">Copia richiesta documenti</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v226Whats(\'documenti\')">WhatsApp documenti</button>'
+      +'<button class="btn btn-primary btn-sm" onclick="__v226Copy(\'report\')">Copia report proprietario</button></div>'
+      +'<div class="v226-grid">'
+      +'<div class="v226-box"><b class="t">Da sistemare prima</b>'
+      +(worst.filter(function(x){return x.issues.length;}).length?worst.filter(function(x){return x.issues.length;}).map(function(x){
+          return '<div class="v226-row"><span class="main"><b>'+esc(immLabel(x.im,x.i))+'</b><span class="meta">'+esc(x.issues.map(function(y){return y.txt;}).join(' · '))+'</span></span><button class="btn btn-outline btn-sm" onclick="__v226Imm('+x.i+')">Apri</button></div>';
+        }).join(''):'<div class="v226-row"><span class="main ok">Nessun problema evidente</span></div>')
+      +'</div>'
+      +'<div class="v226-box"><b class="t">Pubblicazione: '+esc(immLabel(sel,selectedImm))+'</b>'
+      +'<div class="v226-row"><span class="main">'+ch.map(function(c){return '<span class="v226-badge" style="color:'+(c.on?'#15803D':'#B45309')+'">'+(c.on?'✓ ':'○ ')+esc(c.label)+'</span>';}).join(' ')
+      +'<span class="meta">Link portale: '+(sel.linkPortale?'presente':'mancante')+' · Codice Immobiliare.it: '+(sel.codImmobiliare?esc(sel.codImmobiliare):'mancante')+' · Documenti mancanti: '+miss.length+'</span></span></div>'
+      +'<div class="v226-row"><span class="main"><b>Template tracciati in locale</b><span class="meta">Ultimo: '+(log[0]?esc(log[0].tipo+' · '+log[0].canale+' · '+String(log[0].data).slice(0,10)):'nessuno')+'</span></span></div>'
+      +'<div class="tools"><button class="btn btn-outline btn-sm" onclick="__v226Copy(\'visita\')">Conferma visita</button><button class="btn btn-outline btn-sm" onclick="__v226Copy(\'followup\')">Follow-up visita</button><button class="btn btn-outline btn-sm" onclick="__v226Whats(\'prezzo\')">WhatsApp prezzo</button><button class="btn btn-outline btn-sm" onclick="__v226Email(\'report\')">Email report</button></div>'
+      +'</div>'
+      +'<div class="v226-box"><b class="t">Deduplica assistita: confronto</b>'
+      +(dups.length?dups.map(function(g){
+          return '<div class="v226-row"><span class="main"><b class="warn">'+esc(g.label)+'</b><span class="cmp">'+g.items.map(function(x){
+            return '<div>'+g.fields.map(function(f){return '<b>'+esc(f)+':</b> '+esc(x.r[f]==null?'—':x.r[f]);}).join('<br>')+'</div>';
+          }).join('')+'</span><span class="meta">Solo confronto: nessuna fusione/cancellazione automatica.</span></span></div>';
+        }).join(''):'<div class="v226-row"><span class="main ok">Nessun doppione evidente</span></div>')
+      +'</div></div>';
+    if(old){old.innerHTML=html;old.dataset.sig=sig;return;}
+    var div=document.createElement('div');div.id='v226-immobili';div.className='v226';div.dataset.sig=sig;div.innerHTML=html;
+    sec.insertBefore(div,sec.firstChild);
+  }
+  var selectedVisita='';
+  window.__v226Visita=function(v){selectedVisita=String(v);visitePanel(true);};
+  window.__v226SaveOutcome=function(){
+    var idx=Number(selectedVisita),v=arr('visite')[idx];if(!v){toast('Seleziona una visita','#DC2626');return;}
+    var interesse=Number((document.getElementById('v226-interesse')||{}).value)||0;
+    var obiezioni=((document.getElementById('v226-obiezioni')||{}).value||'').trim();
+    var followup=((document.getElementById('v226-followup')||{}).value||'').trim();
+    var followupData=((document.getElementById('v226-followup-data')||{}).value||'').trim();
+    v.esitoStrutturato={interesse:interesse,obiezioni:obiezioni,followup:followup,followupData:followupData,aggiornato:new Date().toISOString()};
+    v.profiloAcq=Object.assign({},v.profiloAcq||{},{interesse:interesse||'',prossimo:followup,prossimoData:followupData});
+    try{window.saveD&&window.saveD();}catch(e){}
+    toast('Esito visita salvato');visitePanel(true);
+  };
+  function visitePanel(force){
+    var sec=document.getElementById('sec-visite');if(!sec)return;
+    style();
+    var old=document.getElementById('v226-visite');
+    var vs=arr('visite').map(function(v,i){return {v:v,i:i};}).filter(function(x){return x.v&&x.v.data&&x.v.data<=oggi();})
+      .sort(function(a,b){return String(b.v.data).localeCompare(String(a.v.data));}).slice(0,30);
+    if(!vs.length)return;
+    if(selectedVisita===''||!vs.some(function(x){return String(x.i)===selectedVisita;}))selectedVisita=String(vs[0].i);
+    var cur=arr('visite')[Number(selectedVisita)]||{},o=outcome(cur);
+    var incomplete=vs.filter(function(x){var oo=outcome(x.v);return !oo.interesse||!oo.followup;}).length;
+    var sig=vs.map(function(x){return x.i+':'+outcome(x.v).interesse;}).join('|')+'~'+selectedVisita;
+    if(old&&!force&&old.dataset.sig===sig)return;
+    var html='<h3>Esito visita strutturato</h3><div class="sub">'+incomplete+' visite recenti senza interesse o follow-up completo.</div>'
+      +'<div class="tools"><select onchange="__v226Visita(this.value)" aria-label="Visita">'
+      +vs.map(function(x){var oo=outcome(x.v);return '<option value="'+x.i+'" '+(String(x.i)===selectedVisita?'selected':'')+'>'+esc(x.v.data+' · '+(x.v.cliente||'Cliente')+' · '+(x.v.immTitolo||x.v.ref||'Immobile')+(oo.interesse?' · '+oo.interesse+'/5':' · da completare'))+'</option>';}).join('')+'</select></div>'
+      +'<div class="v226-grid"><div class="v226-box"><b class="t">Interesse e obiezioni</b>'
+      +'<div class="tools"><label>Interesse <select id="v226-interesse"><option value="0">—</option>'+[1,2,3,4,5].map(function(n){return '<option value="'+n+'" '+(o.interesse===n?'selected':'')+'>'+n+'/5</option>';}).join('')+'</select></label></div>'
+      +'<textarea id="v226-obiezioni" placeholder="Obiezioni: prezzo, zona, lavori, tempi, mutuo…">'+esc(o.obiezioni)+'</textarea></div>'
+      +'<div class="v226-box"><b class="t">Follow-up</b><div class="tools"><input id="v226-followup" placeholder="Prossima azione" value="'+esc(o.followup)+'"><input id="v226-followup-data" type="date" value="'+esc(o.followupData)+'"></div>'
+      +'<div class="v226-row"><span class="main"><span class="meta">Esito attuale: '+esc(cur.esito||'IN ATTESA')+(cur.feedback?' · '+esc(cur.feedback):'')+'</span></span><button class="btn btn-primary btn-sm" onclick="__v226SaveOutcome()">Salva esito</button></div></div></div>';
+    if(old){old.innerHTML=html;old.dataset.sig=sig;return;}
+    var div=document.createElement('div');div.id='v226-visite';div.className='v226';div.dataset.sig=sig;div.innerHTML=html;
+    sec.insertBefore(div,sec.firstChild);
+  }
+  function formValidation(){
+    var mq=document.getElementById('im-mq'),descr=document.getElementById('im-descr'),val=document.getElementById('im-valutazione');
+    if(val&&!val.dataset.v226){val.dataset.v226='1';val.title='Valutazione vendibilità da 0 a 100';}
+    [mq,descr].forEach(function(el){
+      if(!el||el.dataset.v226)return;el.dataset.v226='1';
+      el.addEventListener('change',function(){
+        var mentions=[],m,re=/(\d{2,4})\s*(?:m²|mq|metri quadri)/gi,txt=descr?descr.value:'';
+        while((m=re.exec(txt))!==null)mentions.push(Number(m[1]));
+        var mqv=num(mq&&mq.value);
+        if(mqv&&mentions.length&&mentions.every(function(x){return Math.abs(x-mqv)>Math.max(8,mqv*0.1);}))
+          toast('Attenzione: mq scheda '+mqv+' ≠ descrizione '+mentions.join('/'),'#D97706');
+      });
+    });
+  }
+  function mobileNav(){
+    var seen={};
+    document.querySelectorAll('.mob-more-item[data-mob-section]').forEach(function(el){
+      var k=el.getAttribute('data-mob-section');
+      if(seen[k]){el.remove();return;}seen[k]=1;
+      el.setAttribute('aria-label',(el.textContent||k).trim());
+    });
+    var cur=String(window.curSection||'');
+    document.querySelectorAll('.mob-nav-item[data-mob-section],.mob-more-item[data-mob-section]').forEach(function(el){
+      el.classList.toggle('active',el.getAttribute('data-mob-section')===cur);
+    });
+    if(!window.__v226Esc){
+      window.__v226Esc=true;
+      document.addEventListener('keydown',function(e){
+        if(e.key!=='Escape')return;
+        try{window.mobMoreClose&&window.mobMoreClose();}catch(_e){}
+      });
+    }
+  }
+  var scheduled=false;
+  function apply(){
+    if(scheduled)return;scheduled=true;
+    setTimeout(function(){
+      scheduled=false;
+      try{immobiliPanel(false);visitePanel(false);formValidation();mobileNav();}catch(e){console.warn(LOG,e);}
+    },250);
+  }
+  apply();
+  var tries=0,timer=setInterval(function(){apply();if(++tries>=40)clearInterval(timer);},1500);
+  try{new MutationObserver(function(muts){
+    if(muts.some(function(m){return !(m.target&&m.target.closest&&m.target.closest('#v226-immobili,#v226-visite')); }))apply();
+  }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  console.info(LOG,'patch attiva v226');
+})();
