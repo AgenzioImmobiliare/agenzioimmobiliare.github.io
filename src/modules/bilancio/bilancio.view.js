@@ -3821,11 +3821,11 @@ window.__ceInternals = {
       uscite:_ceArr(t.agenzia.uscite+t.personale.uscite), n:t.agenzia.n+t.personale.n};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
-    var sig=[anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
+    var sig=['v222',anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
       voci.map(function(v){return [v.id,v.importo,v.sezione,v.data,v.ambito,v.categoriaSpesa,v.ricorrenza].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
     var old=document.getElementById('ce-separato');
-    if(old&&old.dataset.sig===sig&&corpo.contains(old)){ ceRdDecorateOriginal(corpo,old); return; }
+    if(old&&old.classList.contains('ce-rd')&&old.dataset.sig===sig&&corpo.contains(old)){ ceRdDecorateOriginal(corpo,old); return; }
     if(old) old.remove();
     var ambitoNome=ambitoFiltro==='agenzia'?'Agenzia':ambitoFiltro==='personale'?'Personale':'Agenzia + Personale';
     var anni=[]; for(var a=anno-3;a<=anno+1;a++) anni.push(a);
