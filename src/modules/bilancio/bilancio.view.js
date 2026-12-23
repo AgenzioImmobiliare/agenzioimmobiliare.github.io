@@ -3180,3 +3180,185 @@ function _ceAssistente(R){
 window.ceCalcolaContoEconomico = ceCalcola;
 
 })();
+
+/* Patch runtime 23/12/2026: equivalenti delle correzioni index.html non
+   pubblicabili per dimensione. Idempotente, sola UI/conteggi derivati. */
+(function(){
+  if(window.__gestionaleRuntimePatch20261223) return;
+  window.__gestionaleRuntimePatch20261223 = true;
+  var applying = false, scheduled = false;
+
+  function setText(el, txt){ if(el && el.textContent !== String(txt)) el.textContent = String(txt); }
+  function setTitle(el, txt){ if(el && el.title !== txt) el.title = txt; }
+  function data(){ return window.D || {}; }
+  function agenteMio(rec){
+    try{ return typeof window._dashAgenteMio === 'function' ? !!window._dashAgenteMio(rec) : true; }
+    catch(e){ return true; }
+  }
+  function statoEff(im, ix){
+    try{
+      return typeof window.statoImmobileEff === 'function'
+        ? String(window.statoImmobileEff(im, ix) || '').toLowerCase()
+        : String((im && im.stato) || '').toLowerCase();
+    }catch(e){ return String((im && im.stato) || '').toLowerCase(); }
+  }
+  function ago(ts){
+    try{ if(typeof window._agoStr === 'function') return window._agoStr(ts); }catch(e){}
+    if(!ts) return '';
+    var s = Math.floor((Date.now() - ts) / 1000);
+    if(s < 60) return 'ora';
+    if(s < 3600) return Math.floor(s / 60) + ' min fa';
+    if(s < 86400) return Math.floor(s / 3600) + ' h fa';
+    return Math.floor(s / 86400) + ' g fa';
+  }
+
+  if(typeof window.mobApriDesktop !== 'function'){
+    window.mobApriDesktop = function(sec){
+      try{ if(typeof window.mobMoreClose === 'function') window.mobMoreClose(); }catch(e){}
+      document.body.classList.add('force-desktop');
+      document.body.classList.remove('force-mobile');
+      try{ localStorage.setItem('_mobForce', 'desktop'); }catch(e){}
+      try{ if(typeof window.go === 'function') window.go(sec || 'dashboard'); }catch(e){}
+    };
+  }
+
+  function kpiLabels(){
+    var map = {
+      'sv-cli':['Totale clienti in rubrica, archiviati inclusi','totale rubrica'],
+      'sv-imm':['Immobili con stato effettivo Attivo, secondo la vista Personale/Agenzia scelta','stato attivo · vista scelta'],
+      'sv-rich':['Richieste non chiuse, archiviate, annullate o concluse','non concluse'],
+      'sv-prat':['Pratiche in stato Proposta, secondo la vista Personale/Agenzia scelta','in proposta · vista scelta'],
+      'sv-venduti':['Immobili venduti nello storico, secondo la vista Personale/Agenzia scelta','storico · vista scelta'],
+      'dh-visite':['Visite registrate nello storico, secondo la vista Personale/Agenzia scelta','storico · vista scelta'],
+      'sv-prov':['Provvigioni effettivamente incassate, secondo la vista Personale/Agenzia scelta','incassate · vista scelta']
+    };
+    Object.keys(map).forEach(function(id){
+      var val = document.getElementById(id); if(!val) return;
+      var box = val.closest ? val.closest('.dt-k') : null;
+      setTitle(box || val, map[id][0]);
+      if(box) setText(box.querySelector('.sot'), map[id][1]);
+    });
+    var side = {
+      clienti:'Numero totale in rubrica, archiviati inclusi',
+      immobili:'Numero totale in archivio, tutti gli stati',
+      richieste:'Numero totale richieste in archivio',
+      pratiche:'Pratiche in stato Proposta',
+      visite:'Visite totali nello storico'
+    };
+    Object.keys(side).forEach(function(k){
+      document.querySelectorAll('.sb-item[data-go="' + k + '"]').forEach(function(el){ setTitle(el, side[k]); });
+    });
+  }
+
+  function recalc(){
+    var D = data();
+    if(Array.isArray(D.immobili)){
+      var attivi = D.immobili.filter(function(im, ix){ return statoEff(im, ix) === 'attivo' && agenteMio(im); }).length;
+      setText(document.getElementById('sv-imm'), attivi);
+      var attiviMobile = D.immobili.filter(function(im, ix){ return statoEff(im, ix) === 'attivo'; }).length;
+      document.querySelectorAll('.mh-kpi').forEach(function(box){
+        var lbl = box.querySelector('.mh-kpi-lbl'); if(!lbl) return;
+        if(lbl.textContent.trim() === 'Immobili' || lbl.textContent.trim() === 'Immobili attivi'){
+          setText(lbl, 'Immobili attivi'); setText(box.querySelector('.mh-kpi-num'), attiviMobile);
+        }
+        if((lbl.textContent.trim() === 'Clienti' || lbl.textContent.trim() === 'Clienti attivi') && Array.isArray(D.clienti)){
+          setText(lbl, 'Clienti attivi');
+          setText(box.querySelector('.mh-kpi-num'), D.clienti.filter(function(c){ return c && !c.archiviato; }).length);
+        }
+      });
+      document.querySelectorAll('.mh-nav-sub').forEach(function(el){
+        if(/^\d+ attivi$/.test(el.textContent.trim())) setText(el, attiviMobile + ' con stato attivo');
+        if(/^\d+ in rubrica$/.test(el.textContent.trim()) && Array.isArray(D.clienti))
+          setText(el, D.clienti.filter(function(c){ return c && !c.archiviato; }).length + ' attivi in rubrica');
+      });
+    }
+    if(Array.isArray(D.richieste)){
+      setText(document.getElementById('sv-rich'), D.richieste.filter(function(r){
+        if(!r || r.eliminata || r.archiviata || r.archiviato) return false;
+        var st = String(r.stato || '').toLowerCase();
+        return !(st === 'chiusa' || st === 'archiviata' || st === 'annullata' || st === 'vendita' || st === 'conclusa');
+      }).length);
+    }
+    if(Array.isArray(D.pratiche)){
+      var n = D.pratiche.filter(function(p){ return p && p.stato === 'proposta'; }).length;
+      var badge = document.getElementById('nb-prat');
+      if(badge){ setText(badge, n); badge.style.display = n > 0 ? '' : 'none'; }
+    }
+  }
+
+  function syncLabels(){
+    var s = window._cloudSyncStatus || {state:'idle'};
+    var desk = document.getElementById('cloud-sync-txt');
+    var deskBtn = document.getElementById('cloud-sync-btn');
+    if(desk) setText(desk, s.state === 'ok' ? ('Sincronizzato' + (s.lastOk ? ' ' + ago(s.lastOk) : ''))
+      : s.state === 'syncing' ? 'Sincronizzazione…'
+      : s.state === 'error' ? 'Errore — clicca per riprovare' : 'Verifica cloud');
+    if(deskBtn) setTitle(deskBtn, s.state === 'error'
+      ? 'Sincronizzazione non riuscita: clicca per riprovare prima di modificare i dati.'
+      : 'Stato sincronizzazione cloud. Clicca per scaricare i dati più recenti prima di modificare da un altro dispositivo: evita doppioni e sovrascritture.');
+    var mob = document.getElementById('mob-sync-badge');
+    if(mob){
+      var label = s.state === 'ok' ? ('Sincronizzato' + (s.lastOk ? ' ' + ago(s.lastOk) : ''))
+        : s.state === 'syncing' ? 'Sincronizzazione…'
+        : s.state === 'error' ? 'Errore sync — tocca per riprovare'
+        : 'Sync da verificare — tocca per aggiornare';
+      var spans = mob.querySelectorAll('span');
+      if(spans.length){ setText(spans[0], label); if(spans.length > 1) setText(spans[spans.length - 1], 'AGGIORNA'); }
+    }
+  }
+
+  function makeButton(section, title, label, bg, color, svg, handler){
+    var b = document.createElement('button');
+    b.className = 'mob-more-item'; b.type = 'button';
+    b.setAttribute('data-mob-section', section); b.title = title;
+    b.innerHTML = '<div class="mob-more-icon" style="background:' + bg + ';color:' + color + ';">' + svg + '</div><span>' + label + '</span>';
+    b.addEventListener('click', handler);
+    return b;
+  }
+  function mobileButtons(){
+    var grid = document.querySelector('.mob-more-grid'); if(!grid) return;
+    if(!grid.querySelector('[data-mob-section="bilancio"]')){
+      grid.insertBefore(makeButton('bilancio','Entrate, uscite e spese','Numeri · Bilancio',
+        'linear-gradient(135deg,#DCFCE7,#BBF7D0)','#15803D',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>',
+        function(){
+          try{ if(typeof window.mobMoreClose === 'function') window.mobMoreClose(); }catch(e){}
+          if(typeof window.apriContoEconomico === 'function') window.apriContoEconomico();
+          else if(typeof window.dlgAlert === 'function') window.dlgAlert('Il Bilancio non si è ancora caricato: riprova fra un istante.','','Numeri');
+        }), grid.firstChild);
+    }
+    if(!grid.querySelector('[data-mob-section="pratiche"]')){
+      grid.insertBefore(makeButton('pratiche','Proposte, rogiti e urgenze','Pratiche',
+        'linear-gradient(135deg,#EDE9FE,#DDD6FE)','#7C3AED',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+        function(){ window.mobApriDesktop('pratiche'); }), grid.firstChild);
+    }
+  }
+
+  function wrap(name){
+    var fn = window[name];
+    if(typeof fn !== 'function' || fn.__runtimePatch20261223) return;
+    var wrapped = function(){ var r = fn.apply(this, arguments); schedule(); return r; };
+    wrapped.__runtimePatch20261223 = true;
+    try{ window[name] = wrapped; }catch(e){}
+  }
+  function apply(){
+    if(applying) return;
+    applying = true;
+    try{ wrap('updateBadges'); wrap('_updateSyncBadge'); kpiLabels(); recalc(); syncLabels(); mobileButtons(); }
+    catch(e){ try{ console.warn('[runtime-patch] apply', e); }catch(_e){} }
+    applying = false;
+  }
+  function schedule(){
+    if(scheduled || applying) return;
+    scheduled = true;
+    setTimeout(function(){ scheduled = false; apply(); }, 200);
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+  schedule();
+  var tries = 0, timer = setInterval(function(){ apply(); if(++tries >= 30) clearInterval(timer); }, 1000);
+  try{
+    new MutationObserver(schedule).observe(document.documentElement, {childList:true, subtree:true, characterData:true});
+  }catch(e){}
+})();
