@@ -169,6 +169,45 @@ function mobRenderAgenda(){
     return (a.ora||'99:99').localeCompare(b.ora||'99:99');
   });
 
+  /* Scadenze incarico: via i doppioni esatti; se sono molte nello stesso
+     giorno diventano una sola scheda riepilogativa. Con ricerca attiva resta
+     il dettaglio, perché l'utente sta cercando proprio quella voce. */
+  var _isScadIncMob = function(it){
+    var t = String(it.titolo || '').toLowerCase();
+    return t.indexOf('scadenza incarico') >= 0 || t.indexOf('scad. incarico') >= 0;
+  };
+  var _visteScadMob = {};
+  items = items.filter(function(it){
+    if(!_isScadIncMob(it)) return true;
+    var k = [it.data.toISOString().slice(0,10), String(it.titolo||'').trim().toLowerCase(),
+             String(it.cliente||'').trim().toLowerCase()].join('|');
+    if(_visteScadMob[k]) return false;
+    _visteScadMob[k] = true;
+    return true;
+  });
+  if(!_mobSearchQ){
+    var _scadPerGiorno = {};
+    items.forEach(function(it){
+      if(_isScadIncMob(it)){
+        var k = it.data.toISOString().slice(0,10);
+        _scadPerGiorno[k] = (_scadPerGiorno[k] || 0) + 1;
+      }
+    });
+    var _gruppiMob = {};
+    items = items.flatMap(function(it){
+      var k = it.data.toISOString().slice(0,10);
+      var n = _scadPerGiorno[k] || 0;
+      if(!_isScadIncMob(it) || n < 4) return [it];
+      if(_gruppiMob[k]) return [];
+      _gruppiMob[k] = true;
+      return [Object.assign({}, it, {
+        titolo:n + ' scadenze incarico', tipoLbl:'Scadenze',
+        sub:'Raggruppate per non sommergere l’agenda · cerca per il dettaglio',
+        cliente:'', tel:'', indirizzo:'', agendaKey:null, modificabile:false, isApp:false
+      })];
+    });
+  }
+
   /* [10 ott 2026] GRAFICA NUOVA, come la Home del telefono: intestazione
      di sezione con pallino e conteggio, un gruppo per giorno, schede con la
      striscia colorata a sinistra (blu visita, ambra appuntamento, verde già

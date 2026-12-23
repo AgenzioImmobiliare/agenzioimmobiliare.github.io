@@ -270,7 +270,7 @@ let _ttTimer=null;
 function calTooltipShow(e,ds){
   if(_ttTimer){clearTimeout(_ttTimer);_ttTimer=null;}
   const evs=[
-    ...D.eventi.filter(ev=>ev && _calCopre(ev, ds) && !isEvVendutoOrArchiviato(ev)),
+    ...D.eventi.filter(ev=>ev && !_calIsScadIncarico(ev) && _calCopre(ev, ds) && !isEvVendutoOrArchiviato(ev)),
     ...D.pratiche.filter(p=>p.scad===ds).map(p=>({tipo:'scadenza',titolo:'⏰ '+(p.venditore||p.descr||'Pratica')})),
     ...D.immobili.filter(im=>im.incFine===ds).map(im=>({tipo:'scadenza',titolo:' Scad. Incarico: '+(im.tipo||'')+(im.comune?' — '+im.comune:'')}))
   ];
@@ -366,9 +366,24 @@ function _calCopre(e, ds){
   if(typeof window._evCopreGiorno==='function') return window._evCopreGiorno(e, ds);
   return e && e.data === ds;
 }
+/* Le scadenze incarico esistono in due forme: evento generato in D.eventi
+   e data incFine sull'immobile. Nelle viste si tiene una sola rappresentazione. */
+function _calIsScadIncarico(e){
+  if(!e) return false;
+  if(e._type === 'incarico') return true;
+  var t = String(e.titolo || '').toLowerCase();
+  return String(e.tipo || '').toLowerCase() === 'scadenza'
+    && (t.indexOf('scadenza incarico') >= 0 || t.indexOf('scad. incarico') >= 0);
+}
+function _calChiaveScadIncarico(e){
+  return [String(e.data || '').slice(0,10),
+          e._immIdx == null ? '' : e._immIdx,
+          String(e.titolo || '').trim().toLowerCase(),
+          String(e.cliente || '').trim().toLowerCase()].join('|');
+}
 function calGetEventi(ds){
   return [
-    ...D.eventi.filter(e=>e && _calCopre(e, ds) && !isEvVendutoOrArchiviato(e)).map(e=>{
+    ...D.eventi.filter(e=>e && !_calIsScadIncarico(e) && _calCopre(e, ds) && !isEvVendutoOrArchiviato(e)).map(e=>{
       /* Garantisce un id stabile: editEvento cerca per id, quindi un evento
          senza id (creato da versioni vecchie) non sarebbe apribile. */
       if(!e.id){ try{ e.id = (typeof genUUID==='function')?genUUID():('ev_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)); }catch(_){ e.id='ev_'+Date.now(); } }
@@ -404,7 +419,10 @@ function calGetEventi(ds){
       };
     }),
     ...D.pratiche.filter(p=>p.scad===ds&&p.stato!=='revoca'&&p.stato!=='vendita').map(p=>({tipo:'scadenza',titolo:(p.venditore||p.descr||'Pratica'),ora:'',cliente:'',_type:'scadenza',_pratIdx:D.pratiche.indexOf(p)})),
-    ...D.immobili.filter(im=>im.incFine===ds).map(im=>({tipo:'incarico',titolo:'Scad. '+(im.tipo||'')+(im.comune?' — '+im.comune:''),ora:'',cliente:im.contatto||'',_type:'incarico',_immIdx:D.immobili.indexOf(im)}))
+    ...D.immobili.filter(im=>im.incFine===ds).filter((im,ix,arr)=>{
+      const k=[im.ref||'',im.tipo||'',im.comune||'',im.contatto||'',im.incFine||''].join('|').toLowerCase();
+      return arr.findIndex(x=>[x.ref||'',x.tipo||'',x.comune||'',x.contatto||'',x.incFine||''].join('|').toLowerCase()===k)===ix;
+    }).map(im=>({tipo:'incarico',titolo:'Scad. '+(im.tipo||'')+(im.comune?' — '+im.comune:''),ora:'',cliente:im.contatto||'',_type:'incarico',_immIdx:D.immobili.indexOf(im)}))
   ].sort((a,b)=>{
     /* Ordine per orario crescente; senza ora ("tutto il giorno") in cima.
        Normalizzo a minuti così "9:00" non finisce dopo "18:30". */
@@ -804,7 +822,7 @@ function calClick(ds, userClick){
     const ri=D.eventi.indexOf(ev);
     if(typeof _evEnsureId==='function') _evEnsureId(ev);
     const evId=(ev.id||'').replace(/'/g,"\\'");
-    const isInc=ev._readOnly===true && ev._type==='incarico';
+    const isInc=_calIsScadIncarico(ev);
     const isPratEv=ev._readOnly===true && ev._type==='pratica';
     const dot=isInc?'var(--red-l)':isPratEv?'var(--purple)':'var(--brand-l)';
     const actions=isInc
@@ -924,16 +942,42 @@ function renderEvTbody(){
       const mb=(parseInt(pb[0])||0)*60+(parseInt(pb[1])||0);
       return ma-mb;
     });
+  /* Deduplica visuale delle scadenze incarico e raggruppamento quando sono
+     molte nello stesso giorno. Con ricerca o filtro date si mostra il dettaglio. */
+  const _visteScadInc={};
+  const _senzaDoppioni=sorted.filter(ev=>{
+    if(!_calIsScadIncarico(ev)) return true;
+    const k=_calChiaveScadIncarico(ev);
+    if(_visteScadInc[k]) return false;
+    _visteScadInc[k]=true;
+    return true;
+  });
+  const _scadIncPerData={};
+  _senzaDoppioni.forEach(ev=>{
+    if(_calIsScadIncarico(ev)) _scadIncPerData[ev.data]=(_scadIncPerData[ev.data]||0)+1;
+  });
+  const _raggruppaScadInc=!_q && !_dal && !_al;
+  const _gruppiInseriti={};
+  const display=_senzaDoppioni.flatMap(ev=>{
+    const n=_scadIncPerData[ev.data]||0;
+    if(!_raggruppaScadInc || !_calIsScadIncarico(ev) || n<4) return [ev];
+    if(_gruppiInseriti[ev.data]) return [];
+    _gruppiInseriti[ev.data]=true;
+    return [{data:ev.data, ora:'', tipo:'scadenza', titolo:n+' scadenze incarico',
+             cliente:'', note:'Raggruppate per non sommergere l’agenda. Usa ricerca o filtro date per il dettaglio.',
+             _type:'gruppo-incarichi', _readOnly:true, _gruppoScadIncarico:true}];
+  });
   // FIX RICHIESTA: raggruppa visivamente per giorno. Conta quanti eventi cadono
   // nello stesso giorno per mostrare un'intestazione di gruppo con il totale.
   const _countPerData={};
-  sorted.forEach(ev=>{ const d=ev.data||''; _countPerData[d]=(_countPerData[d]||0)+1; });
+  _senzaDoppioni.forEach(ev=>{ const d=ev.data||''; _countPerData[d]=(_countPerData[d]||0)+1; });
   let _lastData=null;
-  document.getElementById('ev-tbody').innerHTML=sorted.length?sorted.map(ev=>{
+  document.getElementById('ev-tbody').innerHTML=display.length?display.map(ev=>{
     const ri=D.eventi.indexOf(ev);
     if(typeof _evEnsureId==='function') _evEnsureId(ev);
     const evId=(ev.id||'').replace(/'/g,"\\'");
-    const isInc=ev._readOnly===true && ev._type==='incarico';
+    const isGruppoInc=ev._gruppoScadIncarico===true;
+    const isInc=isGruppoInc || _calIsScadIncarico(ev);
     const isPratEv=ev._readOnly===true && ev._type==='pratica';
     const isVisita=ev._readOnly===true && ev._type==='visita';
     const isExtCal=!!ev._extCalId;
@@ -967,7 +1011,13 @@ function renderEvTbody(){
     const svgVisita  = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
     const svgPratica = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`;
     const btnStyle   = `display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;border:1.5px solid;cursor:pointer;transition:all .15s;background:transparent;`;
-    const actions=isInc
+    const actions=isGruppoInc
+      ?`<div style="display:flex;align-items:center;gap:6px;justify-content:flex-end">
+          <button title="Apri gli incarichi" onclick="go('incarichi')"
+            style="${btnStyle}color:#B45309;border-color:#FDE68A;background:#FFFBEB">${svgScheda}</button>
+          <div style="font-size:0.62rem;color:var(--text4);line-height:1.3;text-align:left">Apri<br>Incarichi</div>
+        </div>`
+      :isInc
       ?`<div style="display:flex;align-items:center;gap:6px;justify-content:flex-end">
           <button title="Vai alla scheda immobile" onclick="openSchedaImmobile(${ev._immIdx})"
             style="${btnStyle}color:#1D4ED8;border-color:#BFDBFE;background:#EFF6FF"
@@ -1014,7 +1064,7 @@ function renderEvTbody(){
     return`${_groupHeader}<tr style="${rowStyle}${_multiDay&&!isExtCal&&!isInc&&!isPratEv&&!isVisita?'border-left:3px solid var(--border2,#CBD5E1);':''}">
       <td style="${dateStyle}">${fmtD(ev.data)}${isInc&&isScadPast?svgScaduta:''}</td>
       <td>${ev.ora||'—'}</td>
-      <td><span class="badge ${isInc?'badge-red':isPratEv?'badge-purple':isVisita?'badge-green':colors[ev.tipo]||'badge-gray'}">${isInc?'incarico':isPratEv?'pratica':isVisita?'visita':ev.tipo||'—'}</span></td>
+      <td><span class="badge ${isInc?'badge-red':isPratEv?'badge-purple':isVisita?'badge-green':colors[ev.tipo]||'badge-gray'}">${isGruppoInc?'scadenze':isInc?'incarico':isPratEv?'pratica':isVisita?'visita':ev.tipo||'—'}</span></td>
       <td style="font-weight:600">${escH(ev.titolo)}${isExtCal?' <span style="font-size:0.65rem;font-weight:700;padding:1px 7px;border-radius:10px;background:'+(ev._extColor||'#3B82F6')+'22;color:'+(ev._extColor||'#2563EB')+'">'+escH(ev._extCal||'Calendario')+'</span>':''}</td>
       <td>${escH(ev.cliente||'—')}</td>
       <td class="note-cell">${escH(ev.note||'—')}</td>

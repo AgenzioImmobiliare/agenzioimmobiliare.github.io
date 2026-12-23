@@ -113,6 +113,37 @@ function setPratFiltro(f){
   _pratFiltro = f || 'proposta';
   renderPratiche();
 }
+/* Urgenza e prossima azione ricavate dai campi già presenti: nessuna nuova
+   informazione da compilare, ma la lista dice subito cosa fare prima. */
+function _pratUrgenza(p){
+  var oggi = _pratOggi();
+  var esito = String((p && p.esitoProp) || 'in_corso');
+  var scad = String((p && p.scadProp) || '').slice(0,10);
+  var rogito = String((p && p.drogito) || '').slice(0,10);
+  var gruppo = _pratGruppo(p);
+  if(gruppo === 'concluse') return {rank:90, label:'', azione:'', bg:'', col:''};
+  if(scad && scad < oggi && esito === 'in_corso')
+    return {rank:0, label:'Scaduta', azione:'Prossima azione: sollecitare risposta o chiudere la proposta', bg:'#FEE2E2', col:'#B91C1C'};
+  if(esito === 'accettata' && !rogito)
+    return {rank:1, label:'Rogito da fissare', azione:'Prossima azione: fissare data e notaio del rogito', bg:'#FEF3C7', col:'#92400E'};
+  if(rogito && rogito >= oggi){
+    var ggRogito = Math.round((new Date(rogito+'T00:00:00') - new Date(oggi+'T00:00:00')) / 86400000);
+    if(ggRogito <= 7)
+      return {rank:2, label:ggRogito === 0 ? 'Rogito oggi' : 'Rogito tra '+ggRogito+' gg',
+              azione:'Prossima azione: confermare notaio, documenti e pagamenti', bg:'#DBEAFE', col:'#1D4ED8'};
+    if(!p.notaio)
+      return {rank:4, label:'Notaio mancante', azione:'Prossima azione: indicare il notaio', bg:'#FEF3C7', col:'#92400E'};
+  }
+  if(scad && esito === 'in_corso'){
+    var ggScad = Math.round((new Date(scad+'T00:00:00') - new Date(oggi+'T00:00:00')) / 86400000);
+    if(ggScad <= 7)
+      return {rank:3, label:ggScad === 0 ? 'Scade oggi' : 'Scade tra '+ggScad+' gg',
+              azione:'Prossima azione: ottenere risposta prima della scadenza', bg:'#FFEDD5', col:'#9A3412'};
+  }
+  if(!p.telA)
+    return {rank:5, label:'Telefono mancante', azione:'Prossima azione: aggiungere il telefono acquirente', bg:'#F1F5F9', col:'#475569'};
+  return {rank:10, label:'', azione:'', bg:'', col:''};
+}
 /* [23 set 2026] L'anno NON si applica alle pratiche ancora aperte.
    Una proposta accettata a maggio 2025 che aspetta il rogito è lavoro di oggi:
    sparire dalla vista appena l'anno di lavoro passa al 2026 significava
@@ -169,6 +200,12 @@ function renderPratiche(){
     const im=D.immobili[parseInt(p.immRef)];
     const txt=[p.venditore,p.acquirente,p.descr,im?.comune,im?.tipo,im?.ref,im?.indirizzo].join(' ').toLowerCase();
     return !q||txt.includes(q);
+  }).sort((a,b)=>{
+    const ua=_pratUrgenza(a.p), ub=_pratUrgenza(b.p);
+    if(ua.rank!==ub.rank) return ua.rank-ub.rank;
+    const da=String(a.p.scadProp||a.p.drogito||'9999-12-31');
+    const db=String(b.p.scadProp||b.p.drogito||'9999-12-31');
+    return da.localeCompare(db) || a.i-b.i;
   });
   const cnt=document.getElementById('prat-list');
   if(!cnt) return;
@@ -199,6 +236,10 @@ function renderPratiche(){
       const esitoBg=esito==='accettata'?'#10B981':esito==='in_corso'?'#F59E0B':'#EF4444';
       const esitoLabel=esito==='accettata'?' Accettata':esito==='in_corso'?' In Corso':' '+esito;
       const esitoPill=`<span style="background:${esitoBg};color:white;padding:2px 9px;border-radius:12px;font-size:0.7rem;font-weight:700;white-space:nowrap">${esitoLabel}</span>`;
+      const urg=_pratUrgenza(p);
+      const urgHtml=urg.label
+        ? `<div style="margin-top:5px"><span style="background:${urg.bg};color:${urg.col};padding:2px 8px;border-radius:12px;font-size:0.68rem;font-weight:800;white-space:nowrap">${urg.label}</span><div style="font-size:0.68rem;color:var(--text3);margin-top:3px;max-width:190px;line-height:1.3">${urg.azione}</div></div>`
+        : '';
       const immTit=im?(im.tipo||'Immobile')+(im.comune?' — '+im.comune:''):'—';
       const immRef=im?.ref?`<span style="font-size:0.68rem;color:var(--text4)">#${im.ref}</span> `:'';
       /* segnale di disallineamento: proposta in corso ma immobile ancora
@@ -218,7 +259,7 @@ function renderPratiche(){
         ${fotoCell}
         <td style="color:var(--text3);font-size:0.78rem">${rowIdx+1}</td>
         <td><div style="font-weight:600;font-size:0.85rem">${immRef}${immTit}</div>${avviso}</td>
-        <td>${esitoPill}</td>
+        <td>${esitoPill}${urgHtml}</td>
         <td>${p.venditore||'—'}</td>
         <td style="font-weight:600">${p.acquirente||'—'}</td>
         <td style="font-size:0.82rem">${p.telA?`<a href="tel:${p.telA}" style="color:var(--brand)">${p.telA}</a>`:'—'}</td>

@@ -152,7 +152,14 @@ function _ceVoci(){
   return D.ceVoci;
 }
 function _ceVociAnno(anno){
-  return _ceVoci().filter(function(v){ return v && +v.anno === +anno; });
+  return _ceVoci().filter(function(v){
+    if(!v) return false;
+    /* Retrocompatibilità: le voci vecchie hanno solo anno; quelle nuove
+       possono avere data completa e l'anno segue la data. */
+    var data = String(v.data || '').slice(0,10);
+    var annoVoce = /^\d{4}-\d{2}-\d{2}$/.test(data) ? +data.slice(0,4) : +v.anno;
+    return annoVoce === +anno;
+  });
 }
 
 /* ── COSTI FISSI: D.costiFissi ───────────────────────────── [2 ott 2026]
@@ -705,7 +712,9 @@ function ceCalcola(anno){
     if(!R.eff[sez]) sez = 'struttura';
     var dove = (v.natura === 'previsto') ? 'prev' : 'eff';
     agg(dove, sez, v.etichetta || '(senza nome)', imp,
-        (v.natura === 'previsto' ? 'voce prevista' : 'voce inserita a mano'));
+        (v.natura === 'previsto' ? 'voce prevista' : 'voce inserita a mano'),
+        [{et:(v.etichetta || '(senza nome)'), imp:_ceArr(imp), data:String(v.data || '').slice(0,10),
+          nota:(v.natura === 'previsto' ? 'voce prevista' : 'voce inserita a mano')}]);
     /* l'id resta attaccato alla riga: serve a poterla modificare o eliminare
        direttamente dal prospetto, senza andarla a cercare nel form */
     var arr = R[dove][sez].righe;
@@ -737,7 +746,7 @@ function ceCalcola(anno){
     if(!R.cassa.aMano[sez]) R.cassa.aMano[sez] = {tot:0, voci:[], det:[]};
     R.cassa.aMano[sez].tot = _ceArr(R.cassa.aMano[sez].tot + imp);
     R.cassa.aMano[sez].voci.push(v.etichetta || '(senza nome)');
-    R.cassa.aMano[sez].det.push({et:(v.etichetta || '(senza nome)'), imp:_ceArr(imp), nota:'voce inserita a mano'});
+    R.cassa.aMano[sez].det.push({et:(v.etichetta || '(senza nome)'), imp:_ceArr(imp), data:String(v.data || '').slice(0,10), nota:'voce inserita a mano'});
   });
   Object.keys(R.cassa.aMano).forEach(function(sez){
     var t = R.cassa.aMano[sez].tot;
@@ -1918,12 +1927,17 @@ function _ceFormDiv(sez){
     var tutte = _ceVoci();
     for(var i=0;i<tutte.length;i++) if(tutte[i] && tutte[i].id === _ceEditId) v = tutte[i];
   }
+  var _oggiCe = new Date();
+  var dataVal = v ? String(v.data || '').slice(0,10)
+    : _oggiCe.getFullYear()+'-'+String(_oggiCe.getMonth()+1).padStart(2,'0')+'-'+String(_oggiCe.getDate()).padStart(2,'0');
   return '<div style="padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px">'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">'
     + '<div style="flex:2;min-width:170px"><label class="flabel">Descrizione</label>'
     + '<input class="finput" id="ce-f-et" value="' + _ceEsc(v ? v.etichetta : '') + '" placeholder="Es. Assicurazione auto"></div>'
     + '<div style="flex:1;min-width:110px"><label class="flabel">Importo (€)</label>'
     + '<input class="finput" id="ce-f-imp" type="number" step="any" value="' + (v ? v.importo : '') + '"></div>'
+    + '<div style="flex:1;min-width:145px"><label class="flabel">Data</label>'
+    + '<input class="finput" id="ce-f-data" type="date" value="' + _ceEsc(dataVal) + '"></div>'
     + '<div style="flex:1;min-width:140px"><label class="flabel">Natura</label>'
     + '<select class="fselect" id="ce-f-nat">'
     + '<option value="effettivo"' + (v && v.natura === 'effettivo' ? ' selected' : '') + '>Già registrata</option>'
@@ -1953,7 +1967,8 @@ function _ceFormDiv(sez){
     + '</div>'
     + '<div style="font-size:0.73rem;color:var(--text3);margin-top:6px">'
     + '"Prevista" compare solo nel conto provvisorio; "già registrata" in tutti e due e, '
-    + 'come pagata o incassata, anche in Incassi e pagamenti.</div>'
+    + 'come pagata o incassata, anche in Incassi e pagamenti. '
+    + 'La data decide anno e mese; lasciala vuota solo per una voce annuale senza mese.</div>'
     + _ceElencoVoci(sez)
     + '</div>';
 }
@@ -1975,7 +1990,7 @@ function _ceElencoVoci(sez){
     + 'Tutte le voci inserite a mano nel ' + _ceAnnoSel + '</div>'
     + mie.map(function(v){
         return '<div style="display:flex;align-items:center;gap:8px;padding:3px 0">'
-          + '<span style="flex:1">' + _ceEsc(v.etichetta) + ' — ' + _ceE(_ceN(v.importo))
+          + '<span style="flex:1">' + (v.data ? _ceData(v.data) + ' · ' : '') + _ceEsc(v.etichetta) + ' — ' + _ceE(_ceN(v.importo))
           + ' <span style="color:var(--text3)">in ' + _ceEsc(_ceNomeSez(v.sezione||'struttura')) + '</span>'
           + (v.natura === 'previsto' ? ' <span style="color:#A16207">(prevista)</span>' : '')
           + ' <span style="color:var(--text3)">· ' + _ceEsc(_ceChiEtichetta(v)) + '</span>' + '</span>'
@@ -2006,13 +2021,16 @@ window._ceSalvaVoce = function(sez){
   var nat = (document.getElementById('ce-f-nat')||{}).value || 'previsto';
   var selSez = (document.getElementById('ce-f-sez')||{}).value;
   var chi = (document.getElementById('ce-f-chi')||{}).value || '';
+  var data = String((document.getElementById('ce-f-data')||{}).value || '').trim();
   if(selSez) sez = selSez;
   if(!et.trim()){ try{ dlgAlert('Serve una descrizione per la voce.',''); }catch(e){} return; }
   if(!imp){ try{ dlgAlert('Serve un importo diverso da zero.',''); }catch(e){} return; }
+  if(data && !/^\d{4}-\d{2}-\d{2}$/.test(data)){ try{ dlgAlert('La data non è valida.',''); }catch(e){} return; }
+  var annoVoce = data ? +data.slice(0,4) : _ceAnnoSel;
   var arr = _ceVoci(), fatto = false;
   if(_ceEditId){
     for(var i=0;i<arr.length;i++) if(arr[i] && arr[i].id === _ceEditId){
-      var nuovo = {etichetta:et.trim(), importo:imp, natura:nat, sezione:sez, anno:_ceAnnoSel};
+      var nuovo = {etichetta:et.trim(), importo:imp, natura:nat, sezione:sez, anno:annoVoce, data:data};
       if(chi) nuovo.spesaDi = chi;
       /* [15 set 2026] aggiornaRecord restituisce una COPIA aggiornata e non
          tocca l'originale: senza riassegnare, la modifica spariva — compreso
@@ -2024,7 +2042,7 @@ window._ceSalvaVoce = function(sez){
   }
   if(!fatto){
     var nv = {id:'ce_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7),
-      anno:_ceAnnoSel, sezione:sez, etichetta:et.trim(), importo:imp, natura:nat,
+      anno:annoVoce, data:data, sezione:sez, etichetta:et.trim(), importo:imp, natura:nat,
       _creato:new Date().toISOString()};
     if(chi) nv.spesaDi = chi;
     arr.push(nv);
@@ -2443,7 +2461,7 @@ function _ceMeseDati(R, base){
       var o = null; (R.sezioni || []).forEach(function(x){ if(x.id === sez) o = x; });
       var lato = (o && o.lato === 'entrate') ? 'ric' : 'cos';
       (aM[sez].det || []).forEach(function(d){
-        metti(lato, '', d.imp, {et:d.et, sez:(o ? o.nome || o.titolo || sez : sez), nota:'voce a mano: ha solo l\'anno'});
+        metti(lato, d.data || '', d.imp, {et:d.et, sez:(o ? o.nome || o.titolo || sez : sez), nota:(d.data ? 'voce inserita a mano' : 'voce a mano: ha solo l\'anno')});
       });
     });
     attesi.ric = _ceN(R.cassa && R.cassa.incassato);
@@ -2464,7 +2482,7 @@ function _ceMeseDati(R, base){
             metti(lato, d.data, d.imp, {et:d.et, sez:sezNome, voce:r.et, nota:d.nota || ''});
           });
         } else {
-          metti(lato, '', val, {et:r.et, sez:sezNome, nota:(r.voceId ? 'voce a mano: ha solo l\'anno' : 'senza data')});
+          metti(lato, '', val, {et:r.et, sez:sezNome, nota:(r.voceId ? 'voce a mano senza data' : 'senza data')});
         }
       });
     });

@@ -179,8 +179,8 @@ function apRenderKpi(){
   /* [8 ott 2026] stile "Statistiche & Analytics": riquadri bianchi con la
      striscia colorata in alto e il numero grande sopra l'etichetta (gx-card) */
   var kpis=[
-    {val:todayEvts,                    lbl:'Oggi',              sot:'eventi in agenda',        col:'var(--brand)'},
-    {val:week7,                        lbl:'Prossimi 7 giorni', sot:'eventi in arrivo',        col:'#0EA5E9'},
+    {val:todayEvts,                    lbl:'Oggi',              sot:'eventi, scadenze incluse', col:'var(--brand)'},
+    {val:week7,                        lbl:'Prossimi 7 giorni', sot:'eventi, scadenze incluse', col:'#0EA5E9'},
     {val:dealTot,                      lbl:'Trattative attive', sot:'perse escluse',           col:'#7C3AED'},
     {val:dealVal>0?apFmt(dealVal):'—', lbl:'Valore pipeline',   sot:'trattative attive',       col:'#D97706'},
     {val:incarichiPresi,               lbl:'Incarichi presi',   sot:'trattative chiuse bene',  col:'#16A34A'}
@@ -209,6 +209,13 @@ function apGetWeekDays(){
 function apWeekMove(dir){window.apWeekOffset+=dir;apRenderAgenda();}
 function apWeekToday(){window.apWeekOffset=0;apRenderAgenda();}
 
+function _apIsScadIncarico(e){
+  if(!e) return false;
+  if(e._type === 'incarico') return true;
+  var t = String(e.titolo || '').toLowerCase();
+  return String(e.tipo || '').toLowerCase() === 'scadenza'
+    && (t.indexOf('scadenza incarico') >= 0 || t.indexOf('scad. incarico') >= 0);
+}
 function apRenderAgenda(){
   var days=apGetWeekDays();
   var today=new Date(); today.setHours(0,0,0,0);
@@ -245,6 +252,15 @@ function apRenderAgenda(){
       _visIdx: D.visite.indexOf(v)
     });
   });
+  var _visteScadAp = {};
+  evts = evts.filter(function(e){
+    if(!_apIsScadIncarico(e)) return true;
+    var k = [String(e.data||'').slice(0,10), e._immIdx==null?'':e._immIdx,
+             String(e.titolo||'').trim().toLowerCase(), String(e.cliente||'').trim().toLowerCase()].join('|');
+    if(_visteScadAp[k]) return false;
+    _visteScadAp[k] = true;
+    return true;
+  });
   var GIORNI=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
   grid.innerHTML='';
 
@@ -262,6 +278,17 @@ function apRenderAgenda(){
           ? window._evCopreGiorno(e,ds) : ((e.data||'').slice(0,10)===ds);
       })
                     .sort(function(a,b){return (a.ora||'').localeCompare(b.ora||'');});
+    var _nScadInc = dayEvts.filter(_apIsScadIncarico).length;
+    if(_nScadInc >= 4){
+      var _gruppoInserito = false;
+      dayEvts = dayEvts.flatMap(function(e){
+        if(!_apIsScadIncarico(e)) return [e];
+        if(_gruppoInserito) return [];
+        _gruppoInserito = true;
+        return [{tipo:'scadenza', titolo:_nScadInc+' scadenze incarico', data:ds, ora:'',
+                 cliente:'Apri Incarichi per il dettaglio', _type:'gruppo-incarichi', _readOnly:true}];
+      });
+    }
 
     var col=document.createElement('div');
     /* [8 ott 2026] pochi colori: oggi appena velato di blu, il resto neutro */
@@ -304,7 +331,9 @@ function apRenderAgenda(){
         card.onmouseenter=function(){this.style.boxShadow='0 2px 8px rgba(0,0,0,.1)';this.style.transform='translateX(1px)';};
         card.onmouseleave=function(){this.style.boxShadow='';this.style.transform='';};
         /* Doppio click → modifica */
-        if(ev._type === 'visita' && typeof ev._visIdx === 'number'){
+        if(ev._type === 'gruppo-incarichi'){
+          card.ondblclick=function(e){e.stopPropagation();if(typeof go==='function')go('incarichi');};
+        } else if(ev._type === 'visita' && typeof ev._visIdx === 'number'){
           (function(visIdx){card.ondblclick=function(e){e.stopPropagation();if(typeof openVisita==='function')openVisita(visIdx);};})(ev._visIdx);
         } else {
           /* Passo l'INDICE reale in D.eventi (sempre univoco), oltre all'id.
