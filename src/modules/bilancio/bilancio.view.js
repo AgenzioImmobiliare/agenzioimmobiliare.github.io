@@ -4153,34 +4153,11 @@ window.__ceInternals = {
     ];
   }
 
+  /* v229: Dashboard originale ripristinata — nessun pannello iniettato qui.
+     Sync guard, richieste e backup restano nelle loro sezioni. */
   function dashboardPanel(){
-    var sec=document.getElementById('sec-dashboard');if(!sec)return;
-    style();
     var old=document.getElementById('v225-oggi');
-    var info=syncInfo(),dups=dupGroups(),acts=nextActions(),secItems=securityItems();
-    var sig=[info.label,dups.length,acts.length,acts.slice(0,5).map(function(a){return a.kind+a.name;}).join('|')].join('~');
-    if(old&&old.dataset.sig===sig)return;
     if(old)old.remove();
-    var div=document.createElement('div');div.id='v225-oggi';div.className='v225';div.dataset.sig=sig;
-    div.innerHTML='<h3>Oggi · fiducia dati e prossime azioni</h3><div class="sub">Controlli automatici in sola lettura: niente cancellazioni, solo segnalazioni.</div>'
-      +'<div class="v225-grid">'
-      +'<div class="v225-box"><b class="t">Sync anti-doppioni</b><div class="v225-row"><span class="main"><b class="'+info.cls+'">'+esc(info.label)+'</b><span class="meta">Se lavori da due dispositivi, aggiorna dal cloud prima di modificare.</span></span><button class="btn btn-outline btn-sm" onclick="window.forzaSyncCloud&&forzaSyncCloud()">Aggiorna cloud</button></div>'
-      +(dups.length?dups.slice(0,5).map(function(g){return '<div class="v225-row"><span class="main"><b class="warn">'+esc(g.label)+'</b><span class="meta">'+esc(g.names.slice(0,4).join(' · '))+'</span></span><span class="v225-badge">'+g.names.length+' simili</span></div>';}).join(''):'<div class="v225-row"><span class="main ok">Nessun doppione evidente</span></div>')
-      +'</div>'
-      +'<div class="v225-box"><b class="t">Prossima azione obbligatoria ('+acts.length+')</b>'
-      +(acts.length?acts.slice(0,8).map(function(a){
-          var tel=String(a.tel||'').replace(/\D/g,'');
-          return '<div class="v225-row"><span class="main"><b>'+esc(a.kind)+': '+esc(a.name)+'</b><span class="meta">'+esc(a.why)+'</span></span>'
-            +(tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(tel)+'">Chiama</a><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="https://wa.me/'+esc(tel.length===10?'39'+tel:tel)+'">WhatsApp</a>':'')
-            +(a.kind==='Cliente'?'<button class="btn btn-primary btn-sm" onclick="__v225Cliente('+Number(a.idx||0)+',\''+esc(a.uuid||'')+'\')">Registra</button>':'<button class="btn btn-primary btn-sm" onclick="__v225Go(\''+esc(a.sec||'dashboard')+'\')">Apri</button>')
-            +'</div>';
-        }).join(''):'<div class="v225-row"><span class="main ok">Nessuna azione scaduta o mancante</span></div>')
-      +'</div>'
-      +'<div class="v225-box"><b class="t">Sicurezza</b>'
-      +secItems.map(function(x){return '<div class="v225-row"><span class="main"><b class="'+(x.ok?'ok':'warn')+'">'+(x.ok?'✓ ':'! ')+esc(x.label)+'</b><span class="meta">'+esc(x.note)+'</span></span></div>';}).join('')
-      +'<div class="v225-row"><button class="btn btn-outline btn-sm" onclick="__v225Go(\'backup\')">Backup</button></div></div>'
-      +'</div>';
-    sec.insertBefore(div,sec.firstChild);
   }
 
   /* 3) Richieste: filtri + match */
@@ -4253,6 +4230,7 @@ window.__ceInternals = {
   function agendaLabels(){
     document.querySelectorAll('body *').forEach(function(el){
       if(el.children.length||!el.textContent)return;
+      if(el.closest&&el.closest('#sec-dashboard'))return;
       var t=el.textContent;
       var m=t.match(/^(\d+)\s+scadenze incarico$/i);
       if(m)el.textContent=m[1]+' incarichi in scadenza — verifica rinnovi/date reali';
@@ -4886,41 +4864,12 @@ window.__ceInternals = {
     sec.insertBefore(div,sec.firstChild);
   }
 
-  /* ── Dashboard: ricerca, rinnovi, export, privacy ── */
+  /* ── Dashboard: v229 ripristinata originale, nessun pannello iniettato.
+     Ricerca globale resta con Ctrl+K; rinnovi/export non stanno in Dashboard;
+     timeline clienti e checklist pratiche restano nelle loro sezioni. ── */
   function dashboardPanel(){
-    var sec=document.getElementById('sec-dashboard'); if(!sec) return;
-    style();
-    var rin=rinnovi();
-    var senzaConsenso=arr('clienti').filter(function(c){return c&&!c.archiviato&&(consStato(c,'servizio').stato==='da_chiedere'||consStato(c,'marketing').stato==='da_chiedere');}).length;
-    var sig=[rin.length,senzaConsenso,arr('clienti').length,arr('immobili').length,arr('pratiche').length].join('~');
     var old=document.getElementById('v227-dash');
-    if(old&&old.dataset.sig===sig) return;
-    var html='<h3>Ricerca, rinnovi ed export</h3><div class="sub">Cerca ovunque con Ctrl+K. Rinnovi da scadenze reali in scheda; il 31 dicembre è segnalato come possibile data di default da verificare.</div>'
-      +'<div class="tools" id="v227-bar"><button class="btn btn-primary btn-sm" onclick="__v227Search()" aria-label="Apri ricerca globale">⌕ Ricerca globale (Ctrl+K)</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v227Export(\'clienti\')">CSV clienti</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v227Export(\'immobili\')">CSV immobili</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v227Export(\'pratiche\')">CSV pratiche</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v227Export(\'rinnovi\')">CSV rinnovi</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v227Print()">Stampa / PDF</button></div>'
-      +'<div class="v227-grid"><div class="v227-box"><b class="t">Rinnovo incarichi entro 60 giorni ('+rin.length+')</b>'
-      +(rin.length?rin.slice(0,10).map(function(x){
-          return '<div class="v227-row"><span class="main"><b class="'+(x.gg<0?'bad':x.gg<=14?'warn':'')+'">'+esc(x.title)+'</b>'
-            +'<span class="meta">'+(x.gg<0?'Scaduto da '+Math.abs(x.gg)+' gg':'Scade tra '+x.gg+' gg')+' · '+fmtD(x.fine)
-            +(x.def?' · possibile data default, verifica':'')+(x.im.proprietario?' · '+esc(x.im.proprietario):'')+'</span></span>'
-            +'<button class="btn btn-outline btn-sm" onclick="__v227RinnovoMsg('+x.i+')">WhatsApp rinnovo</button>'
-            +'<button class="btn btn-primary btn-sm" onclick="__v227Open(\'Immobile\','+x.i+',\'\')">Apri</button></div>'; }).join('')
-        :'<div class="v227-row"><span class="main ok">Nessuna scadenza entro 60 giorni</span></div>')
-      +'</div><div class="v227-box"><b class="t">Privacy</b>'
-      +'<div class="v227-row"><span class="main"><b class="'+(senzaConsenso?'warn':'ok')+'">'+senzaConsenso+' clienti con consenso da chiedere</b>'
-      +'<span class="meta">Niente marketing senza «sì» registrato.</span></span>'
-      +'<button class="btn btn-outline btn-sm" onclick="window.apriConsensi&&apriConsensi()">Apri consensi</button></div>'
-      +'<div class="v227-row"><span class="main">Accessibilità<span class="meta">Focus visibile, etichette sui controlli nuovi, contrasto rafforzato sui badge.</span></span></div>'
-      +'</div></div>';
-    if(old){ old.innerHTML=html; old.dataset.sig=sig; return; }
-    var div=document.createElement('div'); div.id='v227-dash'; div.className='v227'; div.dataset.sig=sig; div.innerHTML=html;
-    var anchor=document.getElementById('v225-oggi');
-    if(anchor&&anchor.parentNode===sec) sec.insertBefore(div,anchor.nextSibling);
-    else sec.insertBefore(div,sec.firstChild);
+    if(old)old.remove();
   }
 
   /* ── 5) Accessibilità: label/focus su controlli senza nome ── */
@@ -4987,21 +4936,21 @@ window.__ceInternals = {
     var st=document.createElement('style');st.id='v228-style';
     st.textContent=[
       /* Grafica: stessa palette/font, solo densità e coerenza */
-      'body.v228 .card{margin-bottom:10px;border-radius:10px}',
-      'body.v228 .card-header{padding:9px 14px;gap:8px;flex-wrap:wrap}',
-      'body.v228 .card-title{font-size:.9rem;line-height:1.25}',
-      'body.v228 .card-body{padding:12px 14px}',
-      'body.v228 .btn{min-height:34px;padding:6px 12px;line-height:1.15}',
-      'body.v228 .btn-sm{min-height:30px;padding:4px 9px!important}',
-      'body.v228 .badge{padding:2px 8px;letter-spacing:.25px}',
-      'body.v228 .filter-bar{gap:6px;margin-bottom:10px}',
-      'body.v228 .filter-bar input,body.v228 .filter-bar select{min-height:34px}',
-      'body.v228 .table-wrap{border-radius:8px}',
-      'body.v228 table{font-size:.84rem}',
-      'body.v228 table th,body.v228 table td{padding:7px 9px;vertical-align:middle}',
-      'body.v228 .table-wrap table thead th{position:sticky;top:0;z-index:2}',
-      'body.v228 table th.v228-sortable{cursor:pointer;user-select:none}',
-      'body.v228 table th.v228-sortable:hover{text-decoration:underline}',
+      'body.v228 .section:not(#sec-dashboard) .card{margin-bottom:10px;border-radius:10px}',
+      'body.v228 .section:not(#sec-dashboard) .card-header{padding:9px 14px;gap:8px;flex-wrap:wrap}',
+      'body.v228 .section:not(#sec-dashboard) .card-title{font-size:.9rem;line-height:1.25}',
+      'body.v228 .section:not(#sec-dashboard) .card-body{padding:12px 14px}',
+      'body.v228 .section:not(#sec-dashboard) .btn{min-height:34px;padding:6px 12px;line-height:1.15}',
+      'body.v228 .section:not(#sec-dashboard) .btn-sm{min-height:30px;padding:4px 9px!important}',
+      'body.v228 .section:not(#sec-dashboard) .badge{padding:2px 8px;letter-spacing:.25px}',
+      'body.v228 .section:not(#sec-dashboard) .filter-bar{gap:6px;margin-bottom:10px}',
+      'body.v228 .section:not(#sec-dashboard) .filter-bar input,body.v228 .section:not(#sec-dashboard) .filter-bar select{min-height:34px}',
+      'body.v228 .section:not(#sec-dashboard) .table-wrap{border-radius:8px}',
+      'body.v228 .section:not(#sec-dashboard) table{font-size:.84rem}',
+      'body.v228 .section:not(#sec-dashboard) table th,body.v228 .section:not(#sec-dashboard) table td{padding:7px 9px;vertical-align:middle}',
+      'body.v228 .section:not(#sec-dashboard) .table-wrap table thead th{position:sticky;top:0;z-index:2}',
+      'body.v228 .section:not(#sec-dashboard) table th.v228-sortable{cursor:pointer;user-select:none}',
+      'body.v228 .section:not(#sec-dashboard) table th.v228-sortable:hover{text-decoration:underline}',
       'body.v228 .v225,body.v228 .v226,body.v228 .v227{margin-bottom:8px;padding:9px 11px;border-radius:10px}',
       'body.v228 .v225-grid,body.v228 .v226-grid,body.v228 .v227-grid{gap:6px}',
       'body.v228 .v225-box,body.v228 .v226-box,body.v228 .v227-box{padding:7px 9px;border-radius:8px}',
@@ -5024,7 +4973,7 @@ window.__ceInternals = {
       '.v228-empty b{color:var(--text)}',
       '#v228-status{position:fixed;right:12px;bottom:12px;z-index:13000;display:none;max-width:min(92vw,380px);padding:8px 11px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:.82rem}',
       '#v228-status.show{display:block}#v228-status.err{border-color:#DC2626;color:#B91C1C}',
-      '@media(max-width:640px){body.v228 .card-body{padding:10px}body.v228 .card-header{padding:8px 10px}body.v228 table{font-size:.8rem}body.v228 table th,body.v228 table td{padding:6px 7px}.v228-panel{padding:8px}.v228-row .main{min-width:150px}.v228-tools>*{flex:1 1 auto}}',
+      '@media(max-width:640px){body.v228 .section:not(#sec-dashboard) .card-body{padding:10px}body.v228 .section:not(#sec-dashboard) .card-header{padding:8px 10px}body.v228 .section:not(#sec-dashboard) table{font-size:.8rem}body.v228 .section:not(#sec-dashboard) table th,body.v228 .section:not(#sec-dashboard) table td{padding:6px 7px}.v228-panel{padding:8px}.v228-row .main{min-width:150px}.v228-tools>*{flex:1 1 auto}}',
       '@media print{#v228-status,.v228-tools{display:none!important}}'
     ].join('');
     document.head.appendChild(st);
@@ -5162,66 +5111,11 @@ window.__ceInternals = {
   };
   window.__v228Retry=function(){dashboardPanel(true);status('Pannello aggiornato.');};
 
+  /* v229: Dashboard originale ripristinata — via azioni oggi, scorciatoie
+     e pulsante ricerca. Grafica/filtri/tabelle restano nelle altre sezioni. */
   function dashboardPanel(force){
-    var sec=document.getElementById('sec-dashboard');if(!sec)return;
-    style();
-    var list=[],err='';
-    try{list=actions();}catch(e){err='Non riesco a leggere le azioni dai dati caricati.';console.warn(LOG,e);}
-    var counts={alta:0,media:0,bassa:0};
-    list.forEach(function(a){counts[a.prio>=85?'alta':a.prio>=70?'media':'bassa']++;});
-    var selCount=list.filter(function(a){return selected[a.id];}).length;
-    var sig=[list.length,counts.alta,counts.media,selCount,ui.kind,ui.sort,ui.query,undoStack.length,err,
-      list.slice(0,12).map(function(a){return a.id+a.prio;}).join('|')].join('~');
     var old=document.getElementById('v228-oggi');
-    if(old&&old.dataset.sig===sig&&!force)return;
-    var kinds=['','Cliente','Richiesta','Pratica','Immobile','Visita','Lead'];
-    var html='<div class="v228-head"><h3>Azioni di oggi, in ordine</h3>'
-      +'<span class="sub">Prima scadenze e contatti urgenti. Rinvio/fatto valgono solo in questo browser e si possono annullare.</span>'
-      +'<button class="btn btn-primary btn-sm" onclick="window.__v227Search&&__v227Search()">⌕ Cerca (Ctrl+K)</button></div>'
-      +'<div class="v228-tools" aria-label="Scorciatoie rapide">'
-      +[['clienti','Clienti'],['immobili','Immobili'],['richieste','Richieste'],['visite','Visite'],['pratiche','Pratiche'],['lead-web','Lead web'],['calendario','Agenda']]
-        .map(function(x){return '<button class="btn btn-outline btn-sm" onclick="__v228Go(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')
-      +'</div>'
-      +'<div class="v228-tools">'
-      +'<input type="search" placeholder="Filtra azioni…" value="'+esc(ui.query)+'" aria-label="Filtra azioni" onchange="__v228Set(\'query\',this.value)">'
-      +'<select aria-label="Tipo azione" onchange="__v228Set(\'kind\',this.value)">'
-      +kinds.map(function(k){return '<option value="'+k+'" '+(ui.kind===k?'selected':'')+'>'+(k||'Tutti i tipi')+'</option>';}).join('')+'</select>'
-      +'<select aria-label="Ordinamento azioni" onchange="__v228Set(\'sort\',this.value)">'
-      +[['prio','Priorità'],['data','Data'],['nome','Nome']].map(function(x){return '<option value="'+x[0]+'" '+(ui.sort===x[0]?'selected':'')+'>Ordina: '+x[1]+'</option>';}).join('')+'</select>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v228SelectAll(true)">Seleziona tutto</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v228SelectAll(false)">Deseleziona</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v228ExportSelected()">Export selezionate ('+selCount+')</button>'
-      +(undoStack.length?'<button class="btn btn-outline btn-sm" onclick="__v228Undo()">↩ Annulla ultima</button>':'')
-      +'</div>'
-      +'<div class="v228-kpis"><span class="v228-kpi">'+list.length+' azioni</span>'
-      +'<span class="v228-kpi">Alta '+counts.alta+'</span><span class="v228-kpi">Media '+counts.media+'</span><span class="v228-kpi">Bassa '+counts.bassa+'</span></div>';
-    if(err){
-      html+='<div class="v228-empty"><b>Qualcosa non torna.</b> '+esc(err)+' '
-        +'<button class="btn btn-outline btn-sm" onclick="__v228Retry()">Riprova</button></div>';
-    }else if(!list.length){
-      var anyData=['clienti','immobili','richieste','pratiche','visite','leadsWeb'].some(function(k){return arr(k).length;});
-      html+='<div class="v228-empty"><b>'+(anyData?'Nessuna azione urgente con questi filtri.':'Dati non ancora caricati o vuoti.')+'</b> '
-        +(anyData?'Prova a togliere filtro/tipo, oppure apri Clienti e Richieste per fissare la prossima azione.'
-                 :'Aspetta la sincronizzazione, poi aggiorna il pannello.')
-        +' <button class="btn btn-outline btn-sm" onclick="__v228Retry()">Aggiorna</button></div>';
-    }else{
-      html+=list.slice(0,15).map(function(a){
-        var tel=digits(a.tel),cls=a.prio>=85?'alta':a.prio>=70?'media':'bassa';
-        return '<div class="v228-row"><input type="checkbox" '+(selected[a.id]?'checked':'')
-          +' aria-label="Seleziona '+esc(a.name)+'" onchange="__v228Select(\''+esc(a.id)+'\',this.checked)">'
-          +'<span class="v228-prio '+cls+'">'+a.prio+'</span>'
-          +'<span class="main"><b>'+esc(a.kind)+': '+esc(a.name)+'</b><span class="meta">'+esc(a.why)+(a.date?' · '+fmtD(a.date):'')+'</span></span>'
-          +(tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(tel)+'">Chiama</a>'
-                +'<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="https://wa.me/'+esc(tel.length===10?'39'+tel:tel)+'">WhatsApp</a>':'')
-          +'<button class="btn btn-primary btn-sm" onclick="__v228Open(\''+esc(a.sec)+'\',\''+esc(a.kind)+'\','+Number(a.idx||0)+',\''+esc(a.uuid||'')+'\')">Apri</button>'
-          +'<button class="btn btn-outline btn-sm" onclick="__v228Hide(\''+esc(a.id)+'\',\'snooze\')">Domani</button>'
-          +'<button class="btn btn-outline btn-sm" onclick="__v228Hide(\''+esc(a.id)+'\',\'done\')">Fatta</button></div>';
-      }).join('');
-      if(list.length>15)html+='<div class="v228-row"><span class="main">Altre '+(list.length-15)+' azioni: filtra per tipo o esporta la selezione.</span></div>';
-    }
-    if(old){old.innerHTML=html;old.dataset.sig=sig;return;}
-    var div=document.createElement('div');div.id='v228-oggi';div.className='v228-panel';div.dataset.sig=sig;div.innerHTML=html;
-    sec.insertBefore(div,sec.firstChild);
+    if(old)old.remove();
   }
   window.__v228Go=goSec;
 
@@ -5234,7 +5128,7 @@ window.__ceInternals = {
     return id+'|'+idx+'|'+(el.name||el.placeholder||el.getAttribute('aria-label')||el.type||'campo');
   }
   function persistFilters(){
-    document.querySelectorAll('.filter-bar input,.filter-bar select').forEach(function(el){
+    document.querySelectorAll('.section:not(#sec-dashboard) .filter-bar input,.section:not(#sec-dashboard) .filter-bar select').forEach(function(el){
       if(el.type==='password'||el.type==='file'||el.dataset.v228Filter)return;
       el.dataset.v228Filter='1';
       var key=filterKey(el),saved=ui.filters[key];
@@ -5258,7 +5152,7 @@ window.__ceInternals = {
     return {n:null,s:norm(t)};
   }
   function sortableTables(){
-    document.querySelectorAll('.section.active table').forEach(function(table){
+    document.querySelectorAll('.section.active:not(#sec-dashboard) table').forEach(function(table){
       if(table.dataset.v228Sort)return;
       var head=table.querySelector('thead tr');if(!head)return;
       table.dataset.v228Sort='1';
@@ -5285,7 +5179,7 @@ window.__ceInternals = {
 
   /* Stati vuoti esistenti più utili */
   function emptyStates(){
-    document.querySelectorAll('.section.active .empty,.section.active .empty-state,.section.active .no-data').forEach(function(el){
+    document.querySelectorAll('.section.active:not(#sec-dashboard) .empty,.section.active:not(#sec-dashboard) .empty-state,.section.active:not(#sec-dashboard) .no-data').forEach(function(el){
       if(el.dataset.v228Empty)return;el.dataset.v228Empty='1';
       el.classList.add('v228-empty');
       if(!/filtri|ricerca|nuovo|aggiungi/i.test(el.textContent||'')){
@@ -5311,4 +5205,22 @@ window.__ceInternals = {
     if(muts.some(function(m){return !(m.target&&m.target.closest&&m.target.closest('#v228-oggi,#v228-status')); }))apply();
   }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
   console.info(LOG,'patch attiva v228');
+})();
+
+/* ═══ v229: Dashboard originale — rimuove eventuali pannelli iniettati
+   v225/v227/v228 rimasti nel DOM dopo aggiornamento PWA. Nessun dato
+   toccato; i miglioramenti restano nelle altre sezioni. ═══ */
+(function(){
+  if(window.__v229DashGuard) return; window.__v229DashGuard=true;
+  function clean(){
+    ['v225-oggi','v227-dash','v228-oggi'].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.remove();
+    });
+  }
+  clean();
+  var tries=0,timer=setInterval(function(){clean();if(++tries>=20)clearInterval(timer);},1000);
+  try{new MutationObserver(function(){clean();})
+    .observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  console.info('[v229] Dashboard originale ripristinata');
 })();
