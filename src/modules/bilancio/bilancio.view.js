@@ -1150,7 +1150,7 @@ var CE_CSS = ''
 + '#ce-wrap .ce-prev{color:#8A6A18;font-style:italic}'
 + '#ce-wrap .ce-vuoto-prev{color:#8A6A18;font-style:italic;cursor:pointer}'
 + '#ce-wrap .ce-vuoto-prev:hover{text-decoration:underline}'
-+ '#ce-wrap .ce-ris{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;'
++ '#ce-wrap .ce-ris{display:flex;justify-content:space-between;gap:12px;padding:6px 11px;height:auto;min-height:0;'
 +   'font-weight:700;font-size:0.9rem;border-top:1px solid var(--border)}'
 + '#ce-wrap .ce-fine{margin-top:auto;display:flex;justify-content:space-between;gap:12px;'
 +   'padding:11px 16px;border-top:2px solid var(--text);font-weight:800;font-size:0.9rem}'
@@ -1430,7 +1430,7 @@ function _ceDocCassa(R){
   }
 
   var colS = C.saldo >= 0 ? CE_TINTA.ricavi : CE_TINTA.costi;
-  h += '<div style="margin-top:12px;border:1px solid var(--border);border-radius:10px;padding:12px 16px;'
+  h += '<div style="margin-top:12px;border:1px solid var(--border);border-radius:10px;padding:7px 11px;'
     + 'display:flex;justify-content:space-between;align-items:center;background:var(--bg2)">'
     + '<span style="font-weight:800">Saldo dei movimenti</span>'
     + '<span class="ce-num" style="font-size:1.3rem;font-weight:800;color:' + colS + '">'
@@ -1448,7 +1448,7 @@ function _ceDocCassa(R){
       .map(function(x){
         return '<div style="border:1px solid var(--border);border-radius:10px;padding:11px 14px">'
           + '<div style="font-size:0.78rem;color:var(--text2);font-weight:600">' + x[0] + '</div>'
-          + '<div class="ce-num" style="font-size:1.25rem;font-weight:800;margin-top:2px;text-align:left">'
+          + '<div class="ce-num" style="font-size:1.25rem;font-weight:800;margin-top:0;line-height:1.25;text-align:left">'
           + _ceE(x[1]) + '</div>'
           + '<div style="font-size:0.72rem;color:var(--text3)">' + x[2] + '</div></div>';
       }).join('') + '</div></div>';
@@ -1559,7 +1559,7 @@ function _ceProspetto(R){
         return '<div style="border:1px solid var(--border);border-radius:10px;padding:11px 14px">'
           + '<div style="font-size:0.78rem;color:var(--text2);font-weight:600">' + x[0] + '</div>'
           + '<div class="ce-num" style="font-size:1.3rem;font-weight:800;color:' + x[3]
-          + ';margin-top:2px;text-align:left">' + _ceE(x[1]) + '</div>'
+          + ';margin-top:0;line-height:1.25;text-align:left">' + _ceE(x[1]) + '</div>'
           + '<div style="font-size:0.72rem;color:var(--text3)">' + x[2] + '</div></div>';
       }).join('') + '</div>';
 }
@@ -2379,7 +2379,7 @@ window.apriContoEconomico = function(){
   _ceFormSez = null; _ceEditId = null;
   var w = document.createElement('div');
   w.id = 'ce-wrap';
-  w.className='ce-rd-shell'; w.dataset.ceRedesign='221'; w.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0!important;width:100%;max-width:100vw;box-sizing:border-box;z-index:9000;background:var(--bg);'
+  w.className='ce-rd-shell'; w.dataset.ceRedesign='224'; w.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0!important;width:100%;max-width:100vw;box-sizing:border-box;z-index:9000;background:var(--bg);'
     + 'display:flex;flex-direction:column;overflow:hidden;transition:left .25s cubic-bezier(.4,0,.2,1)';
   w.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;'
     + 'background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0">'
@@ -2403,7 +2403,7 @@ window.apriContoEconomico = function(){
     + '<polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Excel</button>'
     + '</div></div>'
     + '<style>' + CE_CSS + '</style>'
-    + '<div class="ce-rd-scroll" style="flex:1;overflow:auto;overflow-x:hidden;padding:14px 18px;box-sizing:border-box"><div id="ce-corpo" class="ce-doc"></div></div>';
+    + '<div class="ce-rd-scroll" style="flex:1;overflow:auto;overflow-x:hidden;padding:8px 12px;box-sizing:border-box"><div id="ce-corpo" class="ce-doc"></div></div>';
   document.body.appendChild(w);
   /* [15 set 2026] _ceSeguiMenu vive nel monolite, non qui. Chiamarla per nome
      nudo funziona finché esiste come globale, ma se mancasse sarebbe un
@@ -2521,11 +2521,11 @@ function _ceMeseVar(a, b, inverti){
 
 var CE_MESE_CSS = ''
   + '#ce-wrap .cm-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}'
-  + '#ce-wrap .cm-k{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden}'
+  + '#ce-wrap .cm-k{background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 12px;height:auto;min-height:0;position:relative;overflow:hidden}'
   + '#ce-wrap .cm-k::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--c)}'
   + '#ce-wrap .cm-k .v{font-size:1.5rem;font-weight:800;letter-spacing:-.04em;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}'
   + '#ce-wrap .cm-k .e{font-size:0.78rem;font-weight:600;color:var(--text2);margin-top:4px}'
-  + '#ce-wrap .cm-k .s{font-size:0.72rem;color:var(--text3);margin-top:2px}'
+  + '#ce-wrap .cm-k .s{font-size:0.72rem;color:var(--text3);margin-top:0;line-height:1.25}'
   + '#ce-wrap .cm-box{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:14px}'
   + '#ce-wrap .cm-hd{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--border);font-size:0.95rem;font-weight:700;color:var(--text);flex-wrap:wrap}'
   + '#ce-wrap .cm-hd .pt{width:9px;height:9px;border-radius:50%;background:var(--c,#2563EB)}'
@@ -2803,12 +2803,12 @@ var CE_CF_CSS = ''
   + '#ce-wrap .cf-pill.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 8%,#fff)}'
   + '#ce-wrap .cf-pill .n{background:rgba(15,23,42,.07);border-radius:20px;padding:0 7px;font-size:0.74rem}'
   + '#ce-wrap .cf-tab td.v{white-space:normal;text-align:left}'
-  + '#ce-wrap .cf-tab td .r{display:block;font-size:0.74rem;color:var(--text3);margin-top:2px}'
+  + '#ce-wrap .cf-tab td .r{display:block;font-size:0.74rem;color:var(--text3);margin-top:0;line-height:1.25}'
   + '#ce-wrap .cf-bdg{display:inline-block;font-size:0.72rem;font-weight:700;border-radius:20px;padding:2px 9px;border:1px solid}'
   + '#ce-wrap .cf-az{display:inline-flex;gap:4px;justify-content:flex-end}'
   + '#ce-wrap .cf-az button{border:1px solid var(--border);background:#fff;border-radius:7px;padding:5px 7px;cursor:pointer;color:var(--text2);line-height:0}'
   + '#ce-wrap .cf-az button:hover{border-color:var(--brand);color:var(--brand)}'
-  + '#ce-wrap .cf-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;padding:14px 18px;background:#F8FAFC;border-bottom:1px solid var(--border)}'
+  + '#ce-wrap .cf-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;padding:8px 12px;background:#F8FAFC;border-bottom:1px solid var(--border)}'
   + '#ce-wrap .cf-form .l2{grid-column:span 2}'
   + '#ce-wrap .cf-form label{display:block;font-size:0.74rem;font-weight:600;color:var(--text2);margin-bottom:4px}'
   + '#ce-wrap .cf-form .fine{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}'
@@ -3609,7 +3609,7 @@ window.__ceInternals = {
     var scaduti=leads.filter(function(l){return l.stato==='nuovo'&&Date.now()-new Date(l.updatedAt||l.data||0).getTime()>4*36e5;}).length;
     var div=document.createElement('div');
     div.id='lw-assistito';
-    div.style.cssText='margin:0 0 16px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--bg2)';
+    div.style.cssText='margin:0 0 8px;height:auto;min-height:0;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--bg2)';
     div.innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>Import lead assistito</b>'
       +'<span style="color:var(--text3);font-size:.82rem">Incolla email/testo oppure importa CSV/JSON. Deduplica telefono/email.</span>'
       +'<span style="margin-left:auto;font-weight:800;color:'+(scaduti?'#DC2626':'#15803D')+'">SLA prima risposta 4h: '+scaduti+' scaduti</span></div>'
@@ -3719,59 +3719,59 @@ window.__ceInternals = {
      La shell chiarisce ambito/anno/azioni; il dettaglio contabile esistente
      resta sotto, con testata e comandi storici nelle opzioni avanzate. */
   function ceRdStyle(){
-    if(document.getElementById('ce-redesign-style')) return;
-    var st=document.createElement('style'); st.id='ce-redesign-style';
+    if(document.getElementById('ce-redesign-style-v224')) return;
+    var st=document.createElement('style'); st.id='ce-redesign-style-v224';
     st.textContent=[
-      '#ce-wrap .ce-rd{font-family:inherit;color:var(--text);margin:0 0 16px}',
-      '#ce-wrap .ce-rd-head{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}',
+      '#ce-wrap .ce-rd{font-family:inherit;color:var(--text);margin:0 0 8px;height:auto;min-height:0}',
+      '#ce-wrap .ce-rd-head{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:7px}',
       '#ce-wrap .ce-rd-title{font-size:1.35rem;font-weight:800;letter-spacing:-.3px;line-height:1.15}',
-      '#ce-wrap .ce-rd-sub{font-size:.82rem;color:var(--text3);margin-top:4px;line-height:1.45;max-width:680px}',
+      '#ce-wrap .ce-rd-sub{font-size:.82rem;color:var(--text3);margin-top:0;line-height:1.25;line-height:1.3;max-width:680px}',
       '#ce-wrap .ce-rd-controls{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}',
       '#ce-wrap .ce-rd-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:11px;background:var(--bg2)}',
-      '#ce-wrap .ce-rd-seg button{border:0;background:transparent;color:var(--text2);font:inherit;font-size:.82rem;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer}',
+      '#ce-wrap .ce-rd-seg button{border:0;background:transparent;color:var(--text2);font:inherit;font-size:.82rem;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer}',
       '#ce-wrap .ce-rd-seg button.on{background:var(--brand);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.14)}',
       '#ce-wrap .ce-rd-seg button.on.personale{background:#7C3AED}',
-      '#ce-wrap .ce-rd-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}',
-      '#ce-wrap .ce-rd-card{background:var(--bg2);border:1px solid var(--border);border-top:3px solid var(--c);border-radius:14px;padding:14px 16px;min-width:0}',
+      '#ce-wrap .ce-rd-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:7px 0}',
+      '#ce-wrap .ce-rd-card{background:var(--bg2);border:1px solid var(--border);border-top:3px solid var(--c);border-radius:12px;padding:9px 12px;height:auto;min-height:0;min-width:0}',
       '#ce-wrap .ce-rd-card .et{font-size:.78rem;font-weight:700;color:var(--text2)}',
-      '#ce-wrap .ce-rd-card .val{font-size:1.45rem;font-weight:800;letter-spacing:-.4px;margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#ce-wrap .ce-rd-card .sot{font-size:.74rem;color:var(--text3);line-height:1.4}',
-      '#ce-wrap .ce-rd-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}',
-      '#ce-wrap .ce-rd-actions .btn{min-height:38px}',
-      '#ce-wrap .ce-rd-nav{display:flex;gap:6px;flex-wrap:wrap;padding:5px;border:1px solid var(--border);border-radius:13px;background:var(--bg2);margin:12px 0}',
-      '#ce-wrap .ce-rd-nav button{flex:1;min-width:132px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:.86rem;font-weight:700;padding:9px 10px;border-radius:9px;cursor:pointer}',
+      '#ce-wrap .ce-rd-card .val{font-size:1.3rem;font-weight:800;letter-spacing:-.4px;margin:1px 0;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#ce-wrap .ce-rd-card .sot{font-size:.74rem;color:var(--text3);line-height:1.25}',
+      '#ce-wrap .ce-rd-actions{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}',
+      '#ce-wrap .ce-rd-actions .btn{min-height:34px;padding-top:6px;padding-bottom:6px}',
+      '#ce-wrap .ce-rd-nav{display:flex;gap:4px;flex-wrap:wrap;padding:3px;border:1px solid var(--border);border-radius:11px;background:var(--bg2);margin:7px 0}',
+      '#ce-wrap .ce-rd-nav button{flex:1;min-width:132px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:.86rem;font-weight:700;padding:6px 9px;border-radius:9px;cursor:pointer}',
       '#ce-wrap .ce-rd-nav button.on{background:var(--bg);color:var(--brand-dark,#1D4ED8);box-shadow:0 1px 5px rgba(15,23,42,.12)}',
-      '#ce-wrap .ce-rd-second{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;margin:0 0 12px}',
+      '#ce-wrap .ce-rd-second{display:flex;gap:5px 12px;align-items:center;flex-wrap:wrap;margin:0 0 7px}',
       '#ce-wrap .ce-rd-second-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}',
       '#ce-wrap .ce-rd-second .lab{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--text3)}',
-      '#ce-wrap .ce-rd-groups{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:12px 0}',
-      '#ce-wrap .ce-rd-groups-h{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}',
+      '#ce-wrap .ce-rd-groups{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:7px 0;height:auto;min-height:0}',
+      '#ce-wrap .ce-rd-groups-h{padding:7px 11px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}',
       '#ce-wrap .ce-rd-groups-h b{font-size:.95rem}',
       '#ce-wrap .ce-rd-groups-h span{font-size:.78rem;color:var(--text3)}',
-      '#ce-wrap .ce-rd-group{padding:10px 16px;border-bottom:1px solid var(--border)}',
+      '#ce-wrap .ce-rd-group{padding:6px 11px;height:auto;min-height:0;border-bottom:1px solid var(--border)}',
       '#ce-wrap .ce-rd-group:last-child{border-bottom:0}',
-      '#ce-wrap .ce-rd-group-h{display:flex;justify-content:space-between;gap:12px;font-weight:800;font-size:.86rem;margin-bottom:4px;min-width:0}',
+      '#ce-wrap .ce-rd-group-h{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:.84rem;margin-bottom:1px;line-height:1.25;min-width:0}',
       '#ce-wrap .ce-rd-group-h span:first-child{min-width:0;overflow-wrap:anywhere;line-height:1.35}',
       '#ce-wrap .ce-rd-group-h span:last-child{flex:0 0 auto;white-space:nowrap}',
-      '#ce-wrap .ce-rd-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px dotted var(--border);font-size:.84rem}',
+      '#ce-wrap .ce-rd-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 0;height:auto;min-height:0;border-top:1px dotted var(--border);font-size:.84rem}',
       '#ce-wrap .ce-rd-row:first-of-type{border-top:0}',
-      '#ce-wrap .ce-rd-row .main{flex:1;min-width:210px;overflow-wrap:anywhere;line-height:1.4}',
+      '#ce-wrap .ce-rd-row .main{flex:1;min-width:210px;overflow-wrap:anywhere;line-height:1.25}',
       '#ce-wrap .ce-rd-row .btn{flex:0 0 auto}',
-      '#ce-wrap .ce-rd-row .meta{display:block;color:var(--text3);font-size:.74rem;margin-top:2px}',
+      '#ce-wrap .ce-rd-row .meta{display:block;color:var(--text3);font-size:.74rem;margin-top:0;line-height:1.25}',
       '#ce-wrap .ce-rd-badge{display:inline-block;padding:2px 7px;border:1px solid var(--border);border-radius:999px;font-size:.7rem;font-weight:700;color:var(--text2);background:var(--bg)}',
-      '#ce-wrap .ce-rd-empty{padding:16px;color:var(--text3);font-size:.85rem}',
-      '#ce-wrap details.ce-rd-advanced{margin:12px 0;border:1px solid var(--border);border-radius:12px;background:var(--bg2);padding:10px 14px}',
+      '#ce-wrap .ce-rd-empty{padding:8px 11px;color:var(--text3);font-size:.85rem}',
+      '#ce-wrap details.ce-rd-advanced{margin:7px 0;border:1px solid var(--border);border-radius:11px;background:var(--bg2);padding:7px 11px}',
       '#ce-wrap details.ce-rd-advanced>summary{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--text2)}',
-      '#ce-wrap .ce-rd-advanced-body{padding-top:12px}',
-      '#ce-wrap .ce-rd-form{border:1px solid var(--border)!important;border-radius:14px!important;background:var(--bg2)!important;padding:14px!important;margin:8px 0}',
-      '#ce-wrap .ce-rd-form-title{font-weight:800;font-size:.95rem;margin-bottom:10px}',
-      '#ce-wrap .ce-rd-form-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px!important;align-items:end!important}',
+      '#ce-wrap .ce-rd-advanced-body{padding-top:7px}',
+      '#ce-wrap .ce-rd-form{border:1px solid var(--border)!important;border-radius:14px!important;background:var(--bg2)!important;padding:10px!important;margin:5px 0}',
+      '#ce-wrap .ce-rd-form-title{font-weight:800;font-size:.95rem;margin-bottom:6px}',
+      '#ce-wrap .ce-rd-form-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px!important;align-items:end!important}',
       '#ce-wrap .ce-rd-form-grid>div{min-width:0!important}',
       '#ce-wrap .ce-rd-form .flabel{display:block;margin-bottom:4px}',
       '#ce-wrap .ce-rd-form .finput,#ce-wrap .ce-rd-form .fselect{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}',
       '#ce-wrap .ce-rd-form #ce-f-chi{padding-right:34px}',
       '#ce-wrap{left:0!important;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:hidden}',
-      '#ce-wrap .ce-rd-scroll{padding:12px!important;overflow-x:hidden!important}',
+      '#ce-wrap .ce-rd-scroll{padding:8px!important;overflow-x:hidden!important}',
       '#ce-wrap .ce-rd,#ce-wrap .ce-doc{max-width:100%;box-sizing:border-box;overflow-x:hidden}',
       '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:1fr}#ce-wrap .ce-rd-card .val{white-space:normal;overflow:visible;font-size:1.3rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 100%}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}#ce-wrap .ce-rd-second{align-items:flex-start}#ce-wrap .ce-rd-second-group{flex:1 1 100%;align-items:center}#ce-wrap .ce-rd-second .lab{flex:0 0 104px;text-align:left}#ce-wrap .ce-rd-second .ce-rd-seg{flex:1;min-width:0}#ce-wrap .ce-rd-second .ce-rd-seg button{flex:1;padding-left:8px;padding-right:8px}#ce-wrap .ce-rd-group-h{align-items:flex-start}#ce-wrap .ce-rd-form .fselect{font-size:.92rem}}'
     ].join('\n');
