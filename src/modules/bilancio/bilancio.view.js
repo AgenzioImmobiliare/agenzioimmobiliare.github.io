@@ -2367,6 +2367,7 @@ function ceDisegna(){
     + 'contarle sarebbe contare due volte gli stessi soldi.</div>';
 
   corpo.innerHTML = h;
+  try{ if(typeof window.__ceAfterRender === 'function') window.__ceAfterRender(); }catch(e){ console.warn('[lead-bilancio-patch] after ceDisegna', e); }
 }
 
 window.apriContoEconomico = function(){
@@ -3178,6 +3179,13 @@ function _ceAssistente(R){
 }
 
 window.ceCalcolaContoEconomico = ceCalcola;
+/* Bridge per patch runtime sotto: senza questo, _ce* sono fuori scope. */
+window.__ceInternals = {
+  voci:_ceVoci, vociAnno:_ceVociAnno, sezioni:_ceSezioni, nomeSez:_ceNomeSez,
+  cf:_ceCF, cfTutti:_ceCFTutti, cfOccorrenze:_ceCFOccorrenze,
+  n:_ceN, e:_ceE, arr:_ceArr, oggiISO:_ceOggiISO, disegna:ceDisegna,
+  annoSel:function(){ return _ceAnnoSel; }, editId:function(){ return _ceEditId; }
+};
 
 })();
 
@@ -3376,6 +3384,23 @@ window.ceCalcolaContoEconomico = ceCalcola;
   var Dd = function(){ return window.D || {}; };
   var tel9 = function(t){ var x=String(t||'').replace(/\D/g,''); return x.length<6?'':x.slice(-9); };
   var toast = function(m,c){ try{ if(typeof window.showToast==='function') window.showToast(m,'',c||'#15803D'); }catch(e){} };
+  var LOG='[lead-bilancio-patch]';
+  var CE=window.__ceInternals||{};
+  var _ceVoci=CE.voci||function(){return (Dd().ceVoci||[]);};
+  var _ceVociAnno=CE.vociAnno||function(a){return _ceVoci().filter(function(v){return v&&+v.anno===+a;});};
+  var _ceSezioni=CE.sezioni||function(){return [];};
+  var _ceNomeSez=CE.nomeSez||function(k){return k;};
+  var _ceCF=CE.cf||function(){return [];};
+  var _ceCFTutti=CE.cfTutti||function(){return (Dd().costiFissi||[]);};
+  var _ceCFOccorrenze=CE.cfOccorrenze||function(){return [];};
+  var _ceN=CE.n||function(v){return parseFloat(v)||0;};
+  var _ceE=CE.e||function(v){return String(v);};
+  var _ceArr=CE.arr||function(v){return Math.round(v*100)/100;};
+  var _ceOggiISO=CE.oggiISO||function(){return new Date().toISOString().slice(0,10);};
+  var ceDisegna=CE.disegna||function(){ if(window.ceDisegnaPub) window.ceDisegnaPub(); };
+  function ceAnno(){ try{return CE.annoSel?CE.annoSel():new Date().getFullYear();}catch(e){return new Date().getFullYear();} }
+  function ceEditId(){ try{return CE.editId?CE.editId():null;}catch(e){return null;} }
+  if(!window.__ceInternals) console.warn(LOG,'__ceInternals assente: uso fallback');
 
   /* ---------- LEAD: parser ---------- */
   function campo(obj, nomi){
@@ -3563,10 +3588,16 @@ window.ceCalcolaContoEconomico = ceCalcola;
     }
   };
   function leadPanel(){
-    var sec=document.getElementById('sec-lead-web'); if(!sec) return;
-    var old=document.getElementById('lw-assistito'); if(old) old.remove();
+    var sec=document.getElementById('sec-lead-web');
+    if(!sec){ console.warn(LOG,'sec-lead-web assente'); return; }
     var leads=(Dd().leadsWeb||[]).filter(function(l){return l&&!l.convertedTo&&['convertito','chiuso','scartato'].indexOf(l.stato)<0;})
       .sort(function(a,b){return String(a.updatedAt||a.data||'').localeCompare(String(b.updatedAt||b.data||''));});
+    var sig=leads.map(function(l){return [l.id,l.stato,l.updatedAt||l.data].join(':');}).join('|');
+    var old=document.getElementById('lw-assistito');
+    if(old && old.dataset.sig===sig && sec.contains(old)) return;
+    var testoPrima=old?(old.querySelector('#lw-import-testo')||{}).value||'':'';
+    var previewPrima=old?(old.querySelector('#lw-import-preview')||{}).innerHTML||'':'';
+    if(old) old.remove();
     var scaduti=leads.filter(function(l){return l.stato==='nuovo'&&Date.now()-new Date(l.updatedAt||l.data||0).getTime()>4*36e5;}).length;
     var div=document.createElement('div');
     div.id='lw-assistito';
@@ -3592,8 +3623,15 @@ window.ceCalcolaContoEconomico = ceCalcola;
             +'<button class="btn btn-outline btn-sm" onclick="__leadAzione(\''+esc(l.id)+'\',\'contattato\')">Contattato</button>'
             +'<button class="btn btn-primary btn-sm" onclick="__leadAzione(\''+esc(l.id)+'\',\'converti\')">Cliente + richiesta</button></div>';
         }).join(''):'<div style="color:var(--text3);padding:8px 0">Nessun lead aperto.</div>');
+    div.dataset.sig=sig;
     var stats=document.getElementById('lw-stats');
-    if(stats&&stats.parentNode) stats.parentNode.insertBefore(div,stats.nextSibling); else sec.insertBefore(div,sec.firstChild);
+    var pane=document.getElementById('lw-pane-leads');
+    if(stats&&stats.parentNode&&sec.contains(stats)) stats.parentNode.insertBefore(div,stats.nextSibling);
+    else if(pane) pane.insertBefore(div,pane.firstChild);
+    else sec.insertBefore(div,sec.firstChild);
+    if(testoPrima){ var ta=div.querySelector('#lw-import-testo'); if(ta) ta.value=testoPrima; }
+    if(previewPrima){ var pv=div.querySelector('#lw-import-preview'); if(pv) pv.innerHTML=previewPrima; }
+    console.info(LOG,'lead panel inserito',leads.length,'lead aperti');
   }
 
   /* ---------- BILANCIO separato ---------- */
@@ -3608,7 +3646,7 @@ window.ceCalcolaContoEconomico = ceCalcola;
     return 'personale';
   }
   function totaliBilancio(){
-    var anno=(typeof _ceAnnoSel!=='undefined')?_ceAnnoSel:new Date().getFullYear();
+    var anno=ceAnno();
     var t={agenzia:{entrate:0,uscite:0,n:0},personale:{entrate:0,uscite:0,n:0}};
     var sezioni={}; try{ _ceSezioni().forEach(function(s){sezioni[s.id]=s.lato;}); }catch(e){}
     try{
@@ -3669,16 +3707,26 @@ window.ceCalcolaContoEconomico = ceCalcola;
   }catch(e){}
 
   function bilancioPanel(){
-    var corpo=document.getElementById('ce-corpo'); if(!corpo) return;
-    var old=document.getElementById('ce-separato'); if(old) old.remove();
+    var corpo=document.getElementById('ce-corpo');
+    if(!corpo){
+      var wrap=document.getElementById('ce-wrap');
+      if(!wrap) return;
+      corpo=document.createElement('div'); corpo.id='ce-corpo'; corpo.className='ce-doc';
+      wrap.appendChild(corpo); console.warn(LOG,'ce-corpo ricreato in ce-wrap');
+    }
     var t=totaliBilancio();
+    var sig=[ceAnno(),ambitoFiltro,t.agenzia.entrate,t.agenzia.uscite,t.personale.entrate,t.personale.uscite,
+      ultimoEliminato?ultimoEliminato.id:''].join('|');
+    var old=document.getElementById('ce-separato');
+    if(old && old.dataset.sig===sig && corpo.contains(old)) return;
+    if(old) old.remove();
     var card=function(titolo,x,col){
       return '<div style="flex:1;min-width:210px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)">'
         +'<b style="color:'+col+'">'+titolo+'</b><div style="font-size:1.25rem;font-weight:900;margin:5px 0">€ '+_ceE(_ceArr(x.entrate-x.uscite))+'</div>'
         +'<div style="font-size:.82rem;color:var(--text3)">Entrate € '+_ceE(x.entrate)+' · Uscite € '+_ceE(x.uscite)+' · '+x.n+' voci/costi</div></div>';
     };
     var voci=[];
-    try{ voci=_ceVociAnno(_ceAnnoSel).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
+    try{ voci=_ceVociAnno(ceAnno()).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
     var div=document.createElement('div');
     div.id='ce-separato';
     div.style.cssText='margin:14px 0;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--bg2)';
@@ -3700,7 +3748,9 @@ window.ceCalcolaContoEconomico = ceCalcola;
               :'<button class="btn btn-outline btn-sm" onclick="__ceVoceRicorrente(\''+esc(v.id)+'\')">Rendi ricorrente</button>')
             +'</div>';
         }).join('')+'</div>':'<div style="color:var(--text3);margin-top:8px">Nessuna voce manuale in questo ambito.</div>');
+    div.dataset.sig=sig;
     corpo.insertBefore(div,corpo.firstChild);
+    console.info(LOG,'bilancio panel inserito');
   }
 
   /* Campi ambito/categoria/ricorrenza nel form esistente */
@@ -3717,10 +3767,15 @@ window.ceCalcolaContoEconomico = ceCalcola;
       +'<div style="flex:1;min-width:140px"><label class="flabel">Ricorrenza</label><select class="fselect" id="ce-f-ricorrenza">'
       +'<option value="unica">Una volta</option><option value="mensile">Mensile</option><option value="bimestrale">Bimestrale</option>'
       +'<option value="trimestrale">Trimestrale</option><option value="semestrale">Semestrale</option><option value="annuale">Annuale</option></select></div>';
+    box.id='ce-f-extra';
     wrap.parentNode.appendChild(box);
     var chi=document.getElementById('ce-f-chi');
-    if(chi&&chi.value==='agenzia') document.getElementById('ce-f-ambito').value='agenzia';
-    else document.getElementById('ce-f-ambito').value='personale';
+    var voce=null, eid=ceEditId();
+    if(eid) voce=_ceVoci().find(function(x){return x&&x.id===eid;})||null;
+    document.getElementById('ce-f-ambito').value=voce?ambitoVoce(voce):((chi&&chi.value==='agenzia')?'agenzia':'personale');
+    if(voce&&voce.categoriaSpesa) document.getElementById('ce-f-catspesa').value=voce.categoriaSpesa;
+    if(voce&&voce.ricorrenza) document.getElementById('ce-f-ricorrenza').value=voce.ricorrenza;
+    console.info(LOG,'formExtra inserito',eid?'modifica':'nuova');
   }
   try{
     var oldSalva=window._ceSalvaVoce;
@@ -3729,7 +3784,7 @@ window.ceCalcolaContoEconomico = ceCalcola;
       var cat=(document.getElementById('ce-f-catspesa')||{}).value||'';
       var ric=(document.getElementById('ce-f-ricorrenza')||{}).value||'unica';
       var prima=_ceVoci().map(function(v){return v&&v.id;});
-      var editId=(typeof _ceEditId!=='undefined')?_ceEditId:null;
+      var editId=ceEditId();
       oldSalva(sez);
       var v=editId?_ceVoci().find(function(x){return x&&x.id===editId;})
         :_ceVoci().filter(function(x){return x&&prima.indexOf(x.id)<0;})[0];
@@ -3744,18 +3799,42 @@ window.ceCalcolaContoEconomico = ceCalcola;
     };
   }catch(e){}
 
-  var scheduled=false;
+  var scheduled=false, applying=false;
   function apply(){
-    if(scheduled) return; scheduled=true;
+    if(scheduled||applying) return; scheduled=true;
     setTimeout(function(){
-      scheduled=false;
-      try{ leadPanel(); }catch(e){}
-      try{ bilancioPanel(); formExtra(); }catch(e){}
-    },300);
+      scheduled=false; applying=true;
+      try{ installWraps(); }catch(e){ console.warn(LOG,'installWraps',e); }
+      try{ leadPanel(); }catch(e){ console.warn(LOG,'leadPanel',e); }
+      try{ bilancioPanel(); formExtra(); }catch(e){ console.warn(LOG,'bilancioPanel/formExtra',e); }
+      applying=false;
+    },120);
   }
-  apply();
+  function wrapFn(name, after){
+    var fn=window[name];
+    if(typeof fn!=='function'||fn.__leadBilancioWrapped) return;
+    var wrapped=function(){ var r=fn.apply(this,arguments); try{after&&after();}catch(e){console.warn(LOG,'after '+name,e);} apply(); return r; };
+    wrapped.__leadBilancioWrapped=true; wrapped.__original=fn;
+    try{ window[name]=wrapped; console.info(LOG,'wrap',name); }catch(e){ console.warn(LOG,'wrap KO',name,e); }
+  }
+  function installWraps(){
+    wrapFn('renderLeadWeb'); wrapFn('lwSwitchTab'); wrapFn('lwRenderTable');
+    wrapFn('apriContoEconomico'); wrapFn('ceDisegnaPub');
+  }
+  /* ceDisegna interno sovrascrive ce-corpo: hook chiamato a fine render */
+  window.__ceAfterRender=function(){ apply(); };
+  installWraps(); apply();
   var tries=0,timer=setInterval(function(){apply(); if(++tries>=40) clearInterval(timer);},1500);
   try{ new MutationObserver(function(muts){
-    if(muts.some(function(m){return !(m.target&&m.target.closest&&m.target.closest('#lw-assistito,#ce-separato')); })) apply();
-  }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
+    if(applying) return;
+    var relevant=muts.some(function(m){
+      var t=m.target;
+      if(t&&t.closest&&t.closest('#lw-assistito,#ce-separato,#ce-f-extra')) return false;
+      var nodes=[].concat([].slice.call(m.addedNodes||[]),[].slice.call(m.removedNodes||[]));
+      if(nodes.length&&nodes.every(function(n){return n&&n.nodeType===1&&(n.id==='lw-assistito'||n.id==='ce-separato'||n.id==='ce-f-extra');})) return false;
+      return !!(t&&t.closest&&t.closest('#sec-lead-web,#ce-wrap'));
+    });
+    if(relevant) apply();
+  }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){ console.warn(LOG,'observer',e); }
+  console.info(LOG,'patch attiva v219');
 })();
