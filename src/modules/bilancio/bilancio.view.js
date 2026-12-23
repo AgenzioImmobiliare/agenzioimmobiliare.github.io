@@ -4951,3 +4951,364 @@ window.__ceInternals = {
   }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
   console.info(LOG,'patch attiva v227');
 })();
+
+/* ═══ v228: grafica compatta coerente + azioni oggi prioritizzate ═══
+   Runtime patch in modulo già caricato. Nessun dato reale modificato:
+   rinvii/fatti/filtri/selezioni vivono solo in localStorage del browser;
+   export e ordinamenti sono locali. Nessuna integrazione inventata. */
+(function(){
+  if(window.__v228Patch) return; window.__v228Patch=true;
+  var LOG='[v228]', LS='v228-ui-v1';
+  function Dd(){return window.D||{};}
+  function arr(k){var a=Dd()[k];return Array.isArray(a)?a:[];}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+  function digits(s){return String(s||'').replace(/\D/g,'');}
+  function d10(s){s=String(s||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';}
+  function oggi(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function plusDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function giorni(a,b){return Math.round((new Date(a+'T00:00:00')-new Date(b+'T00:00:00'))/86400000);}
+  function fmtD(s){s=d10(s);return s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';}
+  function toast(m,c){try{if(window.showToast)window.showToast(m,'',c||'#15803D');}catch(e){}}
+  function goSec(s){try{if(window.sbGo)window.sbGo(s);else if(window.go)window.go(s);}catch(e){}}
+  function store(){
+    try{var x=JSON.parse(localStorage.getItem(LS)||'{}');return (x&&typeof x==='object')?x:{};}catch(e){return {};}
+  }
+  function saveStore(x){try{localStorage.setItem(LS,JSON.stringify(x));}catch(e){}}
+  var ui=store();
+  ui.kind=ui.kind||''; ui.sort=ui.sort||'prio'; ui.query=ui.query||'';
+  ui.hidden=(ui.hidden&&typeof ui.hidden==='object')?ui.hidden:{};
+  ui.filters=(ui.filters&&typeof ui.filters==='object')?ui.filters:{};
+  var selected={}, undoStack=[];
+
+  function style(){
+    document.body&&document.body.classList.add('v228');
+    if(document.getElementById('v228-style'))return;
+    var st=document.createElement('style');st.id='v228-style';
+    st.textContent=[
+      /* Grafica: stessa palette/font, solo densità e coerenza */
+      'body.v228 .card{margin-bottom:10px;border-radius:10px}',
+      'body.v228 .card-header{padding:9px 14px;gap:8px;flex-wrap:wrap}',
+      'body.v228 .card-title{font-size:.9rem;line-height:1.25}',
+      'body.v228 .card-body{padding:12px 14px}',
+      'body.v228 .btn{min-height:34px;padding:6px 12px;line-height:1.15}',
+      'body.v228 .btn-sm{min-height:30px;padding:4px 9px!important}',
+      'body.v228 .badge{padding:2px 8px;letter-spacing:.25px}',
+      'body.v228 .filter-bar{gap:6px;margin-bottom:10px}',
+      'body.v228 .filter-bar input,body.v228 .filter-bar select{min-height:34px}',
+      'body.v228 .table-wrap{border-radius:8px}',
+      'body.v228 table{font-size:.84rem}',
+      'body.v228 table th,body.v228 table td{padding:7px 9px;vertical-align:middle}',
+      'body.v228 .table-wrap table thead th{position:sticky;top:0;z-index:2}',
+      'body.v228 table th.v228-sortable{cursor:pointer;user-select:none}',
+      'body.v228 table th.v228-sortable:hover{text-decoration:underline}',
+      'body.v228 .v225,body.v228 .v226,body.v228 .v227{margin-bottom:8px;padding:9px 11px;border-radius:10px}',
+      'body.v228 .v225-grid,body.v228 .v226-grid,body.v228 .v227-grid{gap:6px}',
+      'body.v228 .v225-box,body.v228 .v226-box,body.v228 .v227-box{padding:7px 9px;border-radius:8px}',
+      'body.v228 .v225-row,body.v228 .v226-row,body.v228 .v227-row{padding:3px 0}',
+      'body.v228 :focus-visible{outline:3px solid #2563EB;outline-offset:2px}',
+      /* Pannello v228 */
+      '.v228-panel{margin:0 0 8px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--bg2);color:var(--text);font-size:.86rem}',
+      '.v228-panel h3{margin:0;font-size:.95rem;line-height:1.2}',
+      '.v228-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
+      '.v228-head .sub{flex:1;min-width:220px;color:var(--text3);font-size:.78rem}',
+      '.v228-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:7px 0}',
+      '.v228-tools input,.v228-tools select{min-height:32px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.83rem}',
+      '.v228-kpis{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}',
+      '.v228-kpi{border:1px solid var(--border);border-radius:999px;padding:2px 9px;background:var(--bg);font-size:.76rem;font-weight:700}',
+      '.v228-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-top:1px solid var(--border)}',
+      '.v228-row .main{flex:1;min-width:190px}.v228-row .meta{display:block;color:var(--text3);font-size:.76rem}',
+      '.v228-prio{font-size:.7rem;font-weight:800;border:1px solid var(--border);border-radius:999px;padding:1px 7px;white-space:nowrap}',
+      '.v228-prio.alta{color:#B91C1C}.v228-prio.media{color:#B45309}.v228-prio.bassa{color:#15803D}',
+      '.v228-empty{border:1px dashed var(--border);border-radius:8px;padding:10px;color:var(--text3);background:var(--bg)}',
+      '.v228-empty b{color:var(--text)}',
+      '#v228-status{position:fixed;right:12px;bottom:12px;z-index:13000;display:none;max-width:min(92vw,380px);padding:8px 11px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:.82rem}',
+      '#v228-status.show{display:block}#v228-status.err{border-color:#DC2626;color:#B91C1C}',
+      '@media(max-width:640px){body.v228 .card-body{padding:10px}body.v228 .card-header{padding:8px 10px}body.v228 table{font-size:.8rem}body.v228 table th,body.v228 table td{padding:6px 7px}.v228-panel{padding:8px}.v228-row .main{min-width:150px}.v228-tools>*{flex:1 1 auto}}',
+      '@media print{#v228-status,.v228-tools{display:none!important}}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  function status(msg,err,ms){
+    style();
+    var el=document.getElementById('v228-status');
+    if(!el){el=document.createElement('div');el.id='v228-status';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el);}
+    el.textContent=msg;el.className='show'+(err?' err':'');
+    clearTimeout(el._t);el._t=setTimeout(function(){el.className='';},ms||3500);
+  }
+
+  /* Salvataggio: indicatore chiaro, senza cambiare la logica esistente */
+  function wrapSave(){
+    if(window.__v228SaveWrapped||typeof window.saveD!=='function')return;
+    var orig=window.saveD;
+    window.saveD=function(){
+      status('Salvataggio…',false,60000);
+      try{
+        var r=orig.apply(this,arguments);
+        var ora=new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+        if(r&&typeof r.then==='function'){
+          return r.then(function(v){status('Salvato · '+ora);return v;},function(e){status('Errore di salvataggio: riprova o controlla la connessione.',true,7000);throw e;});
+        }
+        status('Salvato · '+ora);
+        return r;
+      }catch(e){
+        status('Errore di salvataggio: riprova o controlla la connessione.',true,7000);
+        throw e;
+      }
+    };
+    window.__v228SaveWrapped=true;
+  }
+
+  /* Azioni oggi da campi già presenti */
+  function actions(){
+    var og=oggi(),out=[];
+    function add(kind,name,why,date,prio,tel,sec,idx,uuid){
+      if(!name)return;
+      var id=kind+'|'+String(uuid||idx).replace(/[^A-Za-z0-9_-]/g,'')+'|'+norm(name).replace(/[^a-z0-9]+/g,'-')+'|'+(date||'');
+      var until=ui.hidden[id];
+      if(until&&until>og)return;
+      out.push({id:id,kind:kind,name:String(name),why:why,date:date||'',prio:prio,tel:tel||'',sec:sec,idx:idx,uuid:uuid||''});
+    }
+    arr('clienti').forEach(function(c,i){
+      if(!c||c.archiviato)return;
+      var d=d10(c.prossimoContatto);
+      if(d&&d<=og)add('Cliente',c.nome,(d<og?'Contatto scaduto':'Da contattare oggi')+(c.prossimoContattoMotivo?' · '+c.prossimoContattoMotivo:''),d,d<og?95:85,c.tel||c.telefono,'clienti',i,c.uuid);
+    });
+    arr('richieste').forEach(function(r,i){
+      if(!r||r.eliminata||r.archiviata||r.archiviato)return;
+      var st=norm(r.stato);if(['chiusa','archiviata','annullata','vendita','conclusa'].indexOf(st)>=0)return;
+      var d=d10(r.prossimaAzioneData||r.followup||r.dataFollowup||r.prossimoContatto);
+      if(!d||d<=og)add('Richiesta',r.nome||r.cliente,(!d?'Senza prossima azione':'Follow-up scaduto/oggi')+' · '+([r.tipo,r.comune,r.zone].filter(Boolean).join(' · ')||'richiesta aperta'),d,d?90:65,r.tel||r.telefono,'richieste',i,r.uuid);
+    });
+    arr('pratiche').forEach(function(p,i){
+      if(!p||p.eliminata||p.archiviato)return;
+      var scad=d10(p.scadProp),rog=d10(p.drogito),st=norm(p.stato);
+      if(scad&&scad<=og&&st!=='vendita')add('Pratica',p.acquirente||p.venditore||p.descr||p.nome,'Scadenza proposta '+(scad<og?'passata':'oggi'),scad,100,p.telAcq||p.telefono,'pratiche',i,p.uuid);
+      else if((st==='proposta'||st==='trattativa')&&!rog)add('Pratica',p.acquirente||p.venditore||p.descr||p.nome,'Rogito da fissare',scad,75,p.telAcq||p.telefono,'pratiche',i,p.uuid);
+    });
+    arr('immobili').forEach(function(im,i){
+      if(!im||im.eliminata)return;
+      var st=norm(im.stato);if(['venduto','archiviato','chiuso'].indexOf(st)>=0)return;
+      var fine=d10(im.incFine);
+      if(fine&&giorni(fine,og)<=14)add('Immobile',[im.tipo,im.comune,im.zona].filter(Boolean).join(' · ')||'Immobile',(fine<og?'Incarico scaduto':'Incarico in scadenza')+' · '+fmtD(fine)+(fine.slice(5)==='12-31'?' · verifica data reale':''),fine,fine<og?92:70,im.telefono,'immobili',i,im.uuid);
+    });
+    arr('visite').forEach(function(v,i){
+      if(!v)return;
+      var d=d10(v.data),fu=d10(v.followup||v.dataFollowup||(v.esitoStrutturato&&v.esitoStrutturato.followupData));
+      if(d===og)add('Visita',v.cliente||v.immTitolo||'Visita','Visita oggi'+(v.ora?' alle '+v.ora:'')+(v.immTitolo?' · '+v.immTitolo:''),d,88,v.tel||v.telefono,'visite',i,v.uuid||v.id);
+      else if(fu&&fu<=og)add('Visita',v.cliente||v.immTitolo||'Visita','Follow-up visita da fare',fu,82,v.tel||v.telefono,'visite',i,v.uuid||v.id);
+    });
+    arr('leadsWeb').forEach(function(l,i){
+      if(!l||l.eliminato||l.archiviato)return;
+      var st=norm(l.stato);if(['chiuso','archiviato','contattato','cliente'].indexOf(st)>=0)return;
+      var d=d10(l.data||l.createdAt||l.creatoIl);
+      add('Lead',l.nome||l.cliente||l.email,'Lead web da lavorare'+(l.fonte?' · '+l.fonte:'')+(l.immobile?' · '+l.immobile:''),d,80,l.tel||l.telefono,'lead-web',i,l.id||l.uuid);
+    });
+    var q=norm(ui.query).trim();
+    out=out.filter(function(a){
+      if(ui.kind&&a.kind!==ui.kind)return false;
+      if(q&&norm(a.kind+' '+a.name+' '+a.why).indexOf(q)<0)return false;
+      return true;
+    });
+    out.sort(function(a,b){
+      if(ui.sort==='data')return String(a.date||'9999').localeCompare(String(b.date||'9999'))||b.prio-a.prio;
+      if(ui.sort==='nome')return a.name.localeCompare(b.name,'it');
+      return b.prio-a.prio||String(a.date||'9999').localeCompare(String(b.date||'9999'));
+    });
+    return out;
+  }
+
+  window.__v228Set=function(k,v){ui[k]=v;saveStore(ui);dashboardPanel(true);};
+  window.__v228Open=function(sec,kind,idx,uuid){
+    try{
+      if(kind==='Cliente'&&window.ctApri){window.ctApri(uuid||idx,'contatto');return;}
+      if(kind==='Immobile'&&typeof window.openSchedaImmobile==='function'){window.openSchedaImmobile(idx);return;}
+      if(kind==='Pratica'&&typeof window.openPratica==='function'){window.openPratica(idx);return;}
+    }catch(e){console.warn(LOG,e);}
+    goSec(sec);
+  };
+  window.__v228Hide=function(id,mode){
+    var prev=ui.hidden[id]||'';
+    ui.hidden[id]=(mode==='done'?plusDays(1):plusDays(1));
+    undoStack.push({id:id,prev:prev,label:mode==='done'?'Segnata fatta per oggi':'Rinviata a domani'});
+    saveStore(ui);dashboardPanel(true);
+    status((mode==='done'?'Segnata fatta per oggi. ':'Rinviata a domani. ')+'Puoi annullare dal pannello.');
+  };
+  window.__v228Undo=function(){
+    var u=undoStack.pop();if(!u){status('Niente da annullare.');return;}
+    if(u.prev)ui.hidden[u.id]=u.prev;else delete ui.hidden[u.id];
+    saveStore(ui);dashboardPanel(true);status('Annullato: '+u.label.toLowerCase()+'.');
+  };
+  window.__v228Select=function(id,on){if(on)selected[id]=true;else delete selected[id];dashboardPanel(true);};
+  window.__v228SelectAll=function(on){
+    selected={};
+    if(on)actions().forEach(function(a){selected[a.id]=true;});
+    dashboardPanel(true);
+  };
+  function csvCell(v){v=String(v==null?'':v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+  window.__v228ExportSelected=function(){
+    var list=actions().filter(function(a){return selected[a.id];});
+    if(!list.length){status('Seleziona almeno un’azione da esportare.',true);return;}
+    var rows=[['Priorità','Tipo','Nome','Motivo','Data','Telefono']].concat(list.map(function(a){
+      return [a.prio,a.kind,a.name,a.why,a.date,a.tel];
+    }));
+    var csv='\ufeff'+rows.map(function(r){return r.map(csvCell).join(';');}).join('\n');
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    a.download='azioni-oggi-'+oggi()+'.csv';document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+    status('Esportate '+list.length+' azioni selezionate.');
+  };
+  window.__v228Retry=function(){dashboardPanel(true);status('Pannello aggiornato.');};
+
+  function dashboardPanel(force){
+    var sec=document.getElementById('sec-dashboard');if(!sec)return;
+    style();
+    var list=[],err='';
+    try{list=actions();}catch(e){err='Non riesco a leggere le azioni dai dati caricati.';console.warn(LOG,e);}
+    var counts={alta:0,media:0,bassa:0};
+    list.forEach(function(a){counts[a.prio>=85?'alta':a.prio>=70?'media':'bassa']++;});
+    var selCount=list.filter(function(a){return selected[a.id];}).length;
+    var sig=[list.length,counts.alta,counts.media,selCount,ui.kind,ui.sort,ui.query,undoStack.length,err,
+      list.slice(0,12).map(function(a){return a.id+a.prio;}).join('|')].join('~');
+    var old=document.getElementById('v228-oggi');
+    if(old&&old.dataset.sig===sig&&!force)return;
+    var kinds=['','Cliente','Richiesta','Pratica','Immobile','Visita','Lead'];
+    var html='<div class="v228-head"><h3>Azioni di oggi, in ordine</h3>'
+      +'<span class="sub">Prima scadenze e contatti urgenti. Rinvio/fatto valgono solo in questo browser e si possono annullare.</span>'
+      +'<button class="btn btn-primary btn-sm" onclick="window.__v227Search&&__v227Search()">⌕ Cerca (Ctrl+K)</button></div>'
+      +'<div class="v228-tools" aria-label="Scorciatoie rapide">'
+      +[['clienti','Clienti'],['immobili','Immobili'],['richieste','Richieste'],['visite','Visite'],['pratiche','Pratiche'],['lead-web','Lead web'],['calendario','Agenda']]
+        .map(function(x){return '<button class="btn btn-outline btn-sm" onclick="__v228Go(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')
+      +'</div>'
+      +'<div class="v228-tools">'
+      +'<input type="search" placeholder="Filtra azioni…" value="'+esc(ui.query)+'" aria-label="Filtra azioni" onchange="__v228Set(\'query\',this.value)">'
+      +'<select aria-label="Tipo azione" onchange="__v228Set(\'kind\',this.value)">'
+      +kinds.map(function(k){return '<option value="'+k+'" '+(ui.kind===k?'selected':'')+'>'+(k||'Tutti i tipi')+'</option>';}).join('')+'</select>'
+      +'<select aria-label="Ordinamento azioni" onchange="__v228Set(\'sort\',this.value)">'
+      +[['prio','Priorità'],['data','Data'],['nome','Nome']].map(function(x){return '<option value="'+x[0]+'" '+(ui.sort===x[0]?'selected':'')+'>Ordina: '+x[1]+'</option>';}).join('')+'</select>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v228SelectAll(true)">Seleziona tutto</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v228SelectAll(false)">Deseleziona</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v228ExportSelected()">Export selezionate ('+selCount+')</button>'
+      +(undoStack.length?'<button class="btn btn-outline btn-sm" onclick="__v228Undo()">↩ Annulla ultima</button>':'')
+      +'</div>'
+      +'<div class="v228-kpis"><span class="v228-kpi">'+list.length+' azioni</span>'
+      +'<span class="v228-kpi">Alta '+counts.alta+'</span><span class="v228-kpi">Media '+counts.media+'</span><span class="v228-kpi">Bassa '+counts.bassa+'</span></div>';
+    if(err){
+      html+='<div class="v228-empty"><b>Qualcosa non torna.</b> '+esc(err)+' '
+        +'<button class="btn btn-outline btn-sm" onclick="__v228Retry()">Riprova</button></div>';
+    }else if(!list.length){
+      var anyData=['clienti','immobili','richieste','pratiche','visite','leadsWeb'].some(function(k){return arr(k).length;});
+      html+='<div class="v228-empty"><b>'+(anyData?'Nessuna azione urgente con questi filtri.':'Dati non ancora caricati o vuoti.')+'</b> '
+        +(anyData?'Prova a togliere filtro/tipo, oppure apri Clienti e Richieste per fissare la prossima azione.'
+                 :'Aspetta la sincronizzazione, poi aggiorna il pannello.')
+        +' <button class="btn btn-outline btn-sm" onclick="__v228Retry()">Aggiorna</button></div>';
+    }else{
+      html+=list.slice(0,15).map(function(a){
+        var tel=digits(a.tel),cls=a.prio>=85?'alta':a.prio>=70?'media':'bassa';
+        return '<div class="v228-row"><input type="checkbox" '+(selected[a.id]?'checked':'')
+          +' aria-label="Seleziona '+esc(a.name)+'" onchange="__v228Select(\''+esc(a.id)+'\',this.checked)">'
+          +'<span class="v228-prio '+cls+'">'+a.prio+'</span>'
+          +'<span class="main"><b>'+esc(a.kind)+': '+esc(a.name)+'</b><span class="meta">'+esc(a.why)+(a.date?' · '+fmtD(a.date):'')+'</span></span>'
+          +(tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(tel)+'">Chiama</a>'
+                +'<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="https://wa.me/'+esc(tel.length===10?'39'+tel:tel)+'">WhatsApp</a>':'')
+          +'<button class="btn btn-primary btn-sm" onclick="__v228Open(\''+esc(a.sec)+'\',\''+esc(a.kind)+'\','+Number(a.idx||0)+',\''+esc(a.uuid||'')+'\')">Apri</button>'
+          +'<button class="btn btn-outline btn-sm" onclick="__v228Hide(\''+esc(a.id)+'\',\'snooze\')">Domani</button>'
+          +'<button class="btn btn-outline btn-sm" onclick="__v228Hide(\''+esc(a.id)+'\',\'done\')">Fatta</button></div>';
+      }).join('');
+      if(list.length>15)html+='<div class="v228-row"><span class="main">Altre '+(list.length-15)+' azioni: filtra per tipo o esporta la selezione.</span></div>';
+    }
+    if(old){old.innerHTML=html;old.dataset.sig=sig;return;}
+    var div=document.createElement('div');div.id='v228-oggi';div.className='v228-panel';div.dataset.sig=sig;div.innerHTML=html;
+    sec.insertBefore(div,sec.firstChild);
+  }
+  window.__v228Go=goSec;
+
+  /* Filtri esistenti salvati localmente (solo .filter-bar) */
+  function filterKey(el){
+    var sec=el.closest&&el.closest('.section');
+    var id=(sec&&sec.id)||'globale';
+    var bar=el.closest&&el.closest('.filter-bar');
+    var idx=bar?Array.prototype.indexOf.call(bar.querySelectorAll('input,select'),el):0;
+    return id+'|'+idx+'|'+(el.name||el.placeholder||el.getAttribute('aria-label')||el.type||'campo');
+  }
+  function persistFilters(){
+    document.querySelectorAll('.filter-bar input,.filter-bar select').forEach(function(el){
+      if(el.type==='password'||el.type==='file'||el.dataset.v228Filter)return;
+      el.dataset.v228Filter='1';
+      var key=filterKey(el),saved=ui.filters[key];
+      if(saved!=null&&saved!==''&&!el.value){
+        el.value=saved;
+        try{el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));}catch(e){}
+      }
+      var save=function(){ui.filters[key]=el.value;saveStore(ui);};
+      el.addEventListener('change',save);
+      el.addEventListener('input',function(){clearTimeout(el._v228t);el._v228t=setTimeout(save,350);});
+    });
+  }
+
+  /* Ordinamento tabelle cliccando intestazioni */
+  function cellVal(td){
+    var t=String(td?td.textContent:'').trim();
+    var d=t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if(d)return {n:Number(d[3]+d[2]+d[1]),s:t};
+    var num=t.replace(/[€\s.]/g,'').replace(',','.');
+    if(/^-?\d+(\.\d+)?$/.test(num))return {n:Number(num),s:t};
+    return {n:null,s:norm(t)};
+  }
+  function sortableTables(){
+    document.querySelectorAll('.section.active table').forEach(function(table){
+      if(table.dataset.v228Sort)return;
+      var head=table.querySelector('thead tr');if(!head)return;
+      table.dataset.v228Sort='1';
+      Array.prototype.forEach.call(head.children,function(th,idx){
+        if(!String(th.textContent||'').trim())return;
+        th.classList.add('v228-sortable');th.title='Ordina per '+String(th.textContent).trim();
+        th.addEventListener('click',function(){
+          var tbody=table.querySelector('tbody');if(!tbody)return;
+          var dir=th.dataset.v228Dir==='asc'?'desc':'asc';
+          Array.prototype.forEach.call(head.children,function(x){x.removeAttribute('aria-sort');delete x.dataset.v228Dir;});
+          th.dataset.v228Dir=dir;th.setAttribute('aria-sort',dir==='asc'?'ascending':'descending');
+          var rows=Array.prototype.slice.call(tbody.querySelectorAll(':scope > tr'));
+          rows.sort(function(a,b){
+            var va=cellVal(a.children[idx]),vb=cellVal(b.children[idx]),cmp;
+            if(va.n!=null&&vb.n!=null)cmp=va.n-vb.n;else cmp=va.s.localeCompare(vb.s,'it');
+            return dir==='asc'?cmp:-cmp;
+          });
+          rows.forEach(function(r){tbody.appendChild(r);});
+          status('Tabella ordinata: '+String(th.textContent).trim()+' '+(dir==='asc'?'crescente':'decrescente')+'.');
+        });
+      });
+    });
+  }
+
+  /* Stati vuoti esistenti più utili */
+  function emptyStates(){
+    document.querySelectorAll('.section.active .empty,.section.active .empty-state,.section.active .no-data').forEach(function(el){
+      if(el.dataset.v228Empty)return;el.dataset.v228Empty='1';
+      el.classList.add('v228-empty');
+      if(!/filtri|ricerca|nuovo|aggiungi/i.test(el.textContent||'')){
+        var hint=document.createElement('div');
+        hint.textContent='Controlla filtri e ricerca; se è davvero vuoto, crea il primo elemento dai pulsanti della sezione.';
+        hint.style.marginTop='4px';el.appendChild(hint);
+      }
+    });
+  }
+
+  var scheduled=false;
+  function apply(){
+    if(scheduled)return;scheduled=true;
+    setTimeout(function(){
+      scheduled=false;
+      try{style();wrapSave();dashboardPanel(false);persistFilters();sortableTables();emptyStates();}
+      catch(e){console.warn(LOG,e);status('Pannello v228 non aggiornato: ricarica la pagina.',true,6000);}
+    },250);
+  }
+  apply();
+  var tries=0,timer=setInterval(function(){apply();if(++tries>=40)clearInterval(timer);},1500);
+  try{new MutationObserver(function(muts){
+    if(muts.some(function(m){return !(m.target&&m.target.closest&&m.target.closest('#v228-oggi,#v228-status')); }))apply();
+  }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  console.info(LOG,'patch attiva v228');
+})();
