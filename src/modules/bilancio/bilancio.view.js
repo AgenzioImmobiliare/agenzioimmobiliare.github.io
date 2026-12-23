@@ -3826,7 +3826,7 @@ window.__ceInternals = {
       uscite:_ceArr(t.agenzia.uscite+t.personale.uscite), n:t.agenzia.n+t.personale.n};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
-    var sig=['v223',anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
+    var sig=['v224',anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
       voci.map(function(v){return [v.id,v.importo,v.sezione,v.data,v.ambito,v.categoriaSpesa,v.ricorrenza].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
     var old=document.getElementById('ce-separato');
