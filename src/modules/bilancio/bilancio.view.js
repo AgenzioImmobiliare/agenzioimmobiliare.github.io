@@ -1962,6 +1962,9 @@ function _ceFormDiv(sez){
                                      ? 'agenzia' : 'agente:' + _ceAgenteEff())})
           + '</select></div>'
         : '')
+    + '<div style="flex:1;min-width:140px"><label class="flabel">Ambito</label><select class="fselect" id="ce-f-ambito"><option value="agenzia"' + ((v && v.ambito==='agenzia') ? ' selected' : '') + '>Agenzia</option><option value="personale"' + ((v && v.ambito==='personale') ? ' selected' : '') + '>Personale</option></select></div>'
+    + '<div style="flex:1;min-width:150px"><label class="flabel">Categoria spesa</label><select class="fselect" id="ce-f-catspesa">' + [['agenzia','Agenzia'],['business','Business'],['personali','Personali'],['struttura','Struttura'],['marketing','Marketing'],['portali','Portali'],['auto','Auto'],['formazione','Formazione'],['imposte','Imposte'],['altro','Altro']].map(function(c){return '<option value="'+c[0]+'"'+((v&&v.categoriaSpesa===c[0])?' selected':'')+'>'+c[1]+'</option>';}).join('') + '</select></div>'
+    + '<div style="flex:1;min-width:140px"><label class="flabel">Ricorrenza</label><select class="fselect" id="ce-f-ricorrenza">' + [['unica','Una volta'],['mensile','Ogni mese'],['bimestrale','Ogni 2 mesi'],['trimestrale','Ogni 3 mesi'],['semestrale','Ogni 6 mesi'],['annuale','Ogni anno']].map(function(c){return '<option value="'+c[0]+'"'+((v&&v.ricorrenza===c[0])?' selected':'')+'>'+c[1]+'</option>';}).join('') + '</select></div>'
     + '<button class="btn btn-primary btn-sm" onclick="_ceSalvaVoce(\'' + sez + '\')">Salva</button>'
     + '<button class="btn btn-outline btn-sm" onclick="_ceChiudiForm()">Annulla</button>'
     + '</div>'
@@ -2367,7 +2370,7 @@ function ceDisegna(){
     + 'contarle sarebbe contare due volte gli stessi soldi.</div>';
 
   corpo.innerHTML = h;
-  try{ if(typeof window.__ceAfterRender === 'function') window.__ceAfterRender(); }catch(e){ console.warn('[lead-bilancio-patch] after ceDisegna', e); }
+  try{ if(typeof window.__ceRedesignRender === 'function') window.__ceRedesignRender(); else if(typeof window.__ceAfterRender === 'function') window.__ceAfterRender(); }catch(e){ console.warn('[lead-bilancio-patch] after ceDisegna', e); }
 }
 
 window.apriContoEconomico = function(){
@@ -2376,7 +2379,7 @@ window.apriContoEconomico = function(){
   _ceFormSez = null; _ceEditId = null;
   var w = document.createElement('div');
   w.id = 'ce-wrap';
-  w.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:9000;background:var(--bg);'
+  w.className='ce-rd-shell'; w.dataset.ceRedesign='221'; w.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0!important;width:100%;max-width:100vw;box-sizing:border-box;z-index:9000;background:var(--bg);'
     + 'display:flex;flex-direction:column;overflow:hidden;transition:left .25s cubic-bezier(.4,0,.2,1)';
   w.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;'
     + 'background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0">'
@@ -2400,7 +2403,7 @@ window.apriContoEconomico = function(){
     + '<polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Excel</button>'
     + '</div></div>'
     + '<style>' + CE_CSS + '</style>'
-    + '<div style="flex:1;overflow:auto;padding:14px 18px"><div id="ce-corpo" class="ce-doc"></div></div>';
+    + '<div class="ce-rd-scroll" style="flex:1;overflow:auto;overflow-x:hidden;padding:14px 18px;box-sizing:border-box"><div id="ce-corpo" class="ce-doc"></div></div>';
   document.body.appendChild(w);
   /* [15 set 2026] _ceSeguiMenu vive nel monolite, non qui. Chiamarla per nome
      nudo funziona finché esiste come globale, ma se mancasse sarebbe un
@@ -3762,7 +3765,10 @@ window.__ceInternals = {
       '#ce-wrap .ce-rd-form-grid>div{min-width:0!important}',
       '#ce-wrap .ce-rd-form .flabel{display:block;margin-bottom:4px}',
       '#ce-wrap .ce-rd-form .finput,#ce-wrap .ce-rd-form .fselect{width:100%;box-sizing:border-box}',
-      '@media(max-width:760px){#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start}#ce-wrap .ce-rd-cards{grid-template-columns:1fr}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr}#ce-wrap .ce-rd-row .main{min-width:160px}}'
+      '#ce-wrap{left:0!important;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:hidden}',
+      '#ce-wrap .ce-rd-scroll{padding:12px!important;overflow-x:hidden!important}',
+      '#ce-wrap .ce-rd,#ce-wrap .ce-doc{max-width:100%;box-sizing:border-box;overflow-x:hidden}',
+      '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:1fr}#ce-wrap .ce-rd-card .val{white-space:normal;overflow:visible;font-size:1.3rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 100%}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -3809,7 +3815,7 @@ window.__ceInternals = {
     }
     ceRdStyle();
     var anno=ceAnno(), doc=ceDoc(), vista=ceVista(), prosp=ceProspettiva();
-    var t=totaliBilancio();
+    var t; try{t=totaliBilancio();}catch(e){console.warn(LOG,'totaliBilancio',e); t={agenzia:{entrate:0,uscite:0,n:0},personale:{entrate:0,uscite:0,n:0}};}
     var sel=ambitoFiltro==='agenzia'?t.agenzia:ambitoFiltro==='personale'?t.personale:{
       entrate:_ceArr(t.agenzia.entrate+t.personale.entrate),
       uscite:_ceArr(t.agenzia.uscite+t.personale.uscite), n:t.agenzia.n+t.personale.n};
@@ -3890,7 +3896,7 @@ window.__ceInternals = {
       +'<details class="ce-rd-advanced"><summary>Dettagli e opzioni avanzate</summary><div class="ce-rd-advanced-body"></div></details>';
     corpo.insertBefore(div,corpo.firstChild);
     ceRdDecorateOriginal(corpo,div);
-    console.info(LOG,'bilancio redesign v220 inserito',doc,ambitoFiltro);
+    console.info(LOG,'bilancio redesign v221 inserito',doc,ambitoFiltro);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */
@@ -3918,6 +3924,11 @@ window.__ceInternals = {
       chiWrap.innerHTML='<label class="flabel">Di chi è</label><select class="fselect" id="ce-f-chi"><option value="">Automatico</option><option value="agenzia">Agenzia</option></select>';
       grid.appendChild(chiWrap);
     }
+    var existingExtra=['ce-f-ambito','ce-f-catspesa','ce-f-ricorrenza'].map(function(id){return document.getElementById(id);}).filter(Boolean);
+    if(existingExtra.length){
+      var saveExisting=Array.prototype.slice.call(grid.querySelectorAll('button')).filter(function(b){return /Salva/.test(b.textContent||'');})[0];
+      existingExtra.forEach(function(el){ var wrapEl=el.parentNode; if(saveExisting&&wrapEl) grid.insertBefore(wrapEl,saveExisting); });
+    }
     if(!document.getElementById('ce-f-ambito')){
       var box=document.createElement('div'); box.id='ce-f-extra'; box.style.display='contents';
       box.innerHTML='<div><label class="flabel">Ambito</label><select class="fselect" id="ce-f-ambito">'
@@ -3943,7 +3954,7 @@ window.__ceInternals = {
         var chiEl=document.getElementById('ce-f-chi');
         if(chiEl&&this.value==='agenzia') chiEl.value='agenzia';
       });
-      console.info(LOG,'form voce redesign v220',eid?'modifica':'nuova');
+      console.info(LOG,'form voce redesign v221',eid?'modifica':'nuova');
     }
   }
   try{
@@ -4005,5 +4016,5 @@ window.__ceInternals = {
     });
     if(relevant) apply();
   }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){ console.warn(LOG,'observer',e); }
-  console.info(LOG,'patch attiva v220');
+  window.__ceRedesignRender=function(){ bilancioPanel(); formExtra(); }; console.info(LOG,'patch attiva v221');
 })();
