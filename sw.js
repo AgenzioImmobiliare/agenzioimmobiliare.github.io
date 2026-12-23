@@ -3,7 +3,7 @@
    IMPORTANTE: quando esce un aggiornamento, bumpa CACHE='lecase-vN'
    per invalidare la cache HTML/JS e forzare il telefono a scaricare il nuovo codice. */
 
-var CACHE = 'lecase-v215';            /* Report valutazione accorpato e in stile portale + pulsanti di caricamento file negli Allegati (23/11/2026) */
+var CACHE = 'lecase-v216';            /* Report valutazione accorpato e in stile portale + pulsanti di caricamento file negli Allegati (23/11/2026) */
 var FOTO_CACHE = 'lecase-foto-v1';
 
 self.addEventListener('install', function (e) { self.skipWaiting(); });
@@ -61,7 +61,7 @@ self.addEventListener('fetch', function (e) {
   if (e.request.mode === 'navigate' || url.pathname === '/' ||
       url.pathname.endsWith('/index.html') || url.pathname.endsWith('.html')) {
     e.respondWith(
-      fetch(e.request).then(function (r) {
+      fetch(e.request, {cache:'no-store'}).then(function (r) {
         if (r && r.status === 200) {
           var c = r.clone();
           caches.open(CACHE).then(function (cache) { cache.put(e.request, c); });
@@ -77,7 +77,7 @@ self.addEventListener('fetch', function (e) {
   /* Altri asset (immagini, font, css, moduli ES di src/modules/): network-first
      con fallback alla cache — così un modulo aggiornato arriva subito. */
   e.respondWith(
-    fetch(e.request).then(function (r) {
+    fetch(e.request, {cache:'no-store'}).then(function (r) {
       if (r && r.status === 200 && r.type === 'basic') {
         var c = r.clone();
         caches.open(CACHE).then(function (cache) { cache.put(e.request, c); });
