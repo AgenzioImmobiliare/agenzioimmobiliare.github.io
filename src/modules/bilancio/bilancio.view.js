@@ -4230,7 +4230,7 @@ window.__ceInternals = {
   function agendaLabels(){
     document.querySelectorAll('body *').forEach(function(el){
       if(el.children.length||!el.textContent)return;
-      if(el.closest&&el.closest('#sec-dashboard'))return;
+      if(el.closest&&el.closest('#sec-dashboard,#sec-immobili,#sec-clienti,#sec-scheda-immobile,#sec-scheda-cliente'))return;
       var t=el.textContent;
       var m=t.match(/^(\d+)\s+scadenze incarico$/i);
       if(m)el.textContent=m[1]+' incarichi in scadenza — verifica rinnovi/date reali';
@@ -4430,46 +4430,11 @@ window.__ceInternals = {
     scan(arr('visite'),'Visite stesso immobile/data/ora',function(v){return v.data&&v.ora?String(v.immRef)+'|'+v.data+'|'+v.ora:'';},['cliente','data','ora','esito','feedback']);
     return groups;
   }
+  /* v230: Immobili originale ripristinata — nessun pannello iniettato
+     (qualità/report/template/deduplica rimossi). Visite resta. */
   function immobiliPanel(force){
-    var sec=document.getElementById('sec-immobili');if(!sec)return;
-    style();
     var old=document.getElementById('v226-immobili');
-    var ims=arr('immobili').map(function(im,i){return {im:im,i:i,issues:qualityIssues(im,i)};}).filter(function(x){return immAttivo(x.im,x.i);});
-    if(!ims.length)return;
-    if(!ims.some(function(x){return x.i===selectedImm;}))selectedImm=ims[0].i;
-    var sig=ims.map(function(x){return x.i+':'+x.issues.length;}).join('|')+'~'+selectedImm+'~'+templateLog().length;
-    if(old&&!force&&old.dataset.sig===sig)return;
-    var sel=arr('immobili')[selectedImm],ch=channels(sel),miss=docsMissing(sel),log=templateLog();
-    var worst=ims.slice().sort(function(a,b){return b.issues.length-a.issues.length;}).slice(0,6);
-    var dups=dupCompare().slice(0,4);
-    var html='<h3>Qualità scheda · pubblicazione · report</h3><div class="sub">Controlli automatici e testi pronti. Nessuna pubblicazione o cancellazione automatica.</div>'
-      +'<div class="tools"><select onchange="__v226Imm(this.value)" aria-label="Immobile">'
-      +ims.map(function(x){return '<option value="'+x.i+'" '+(x.i===selectedImm?'selected':'')+'>'+esc(immLabel(x.im,x.i))+'</option>';}).join('')+'</select>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v226Copy(\'documenti\')">Copia richiesta documenti</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="__v226Whats(\'documenti\')">WhatsApp documenti</button>'
-      +'<button class="btn btn-primary btn-sm" onclick="__v226Copy(\'report\')">Copia report proprietario</button></div>'
-      +'<div class="v226-grid">'
-      +'<div class="v226-box"><b class="t">Da sistemare prima</b>'
-      +(worst.filter(function(x){return x.issues.length;}).length?worst.filter(function(x){return x.issues.length;}).map(function(x){
-          return '<div class="v226-row"><span class="main"><b>'+esc(immLabel(x.im,x.i))+'</b><span class="meta">'+esc(x.issues.map(function(y){return y.txt;}).join(' · '))+'</span></span><button class="btn btn-outline btn-sm" onclick="__v226Imm('+x.i+')">Apri</button></div>';
-        }).join(''):'<div class="v226-row"><span class="main ok">Nessun problema evidente</span></div>')
-      +'</div>'
-      +'<div class="v226-box"><b class="t">Pubblicazione: '+esc(immLabel(sel,selectedImm))+'</b>'
-      +'<div class="v226-row"><span class="main">'+ch.map(function(c){return '<span class="v226-badge" style="color:'+(c.on?'#15803D':'#B45309')+'">'+(c.on?'✓ ':'○ ')+esc(c.label)+'</span>';}).join(' ')
-      +'<span class="meta">Link portale: '+(sel.linkPortale?'presente':'mancante')+' · Codice Immobiliare.it: '+(sel.codImmobiliare?esc(sel.codImmobiliare):'mancante')+' · Documenti mancanti: '+miss.length+'</span></span></div>'
-      +'<div class="v226-row"><span class="main"><b>Template tracciati in locale</b><span class="meta">Ultimo: '+(log[0]?esc(log[0].tipo+' · '+log[0].canale+' · '+String(log[0].data).slice(0,10)):'nessuno')+'</span></span></div>'
-      +'<div class="tools"><button class="btn btn-outline btn-sm" onclick="__v226Copy(\'visita\')">Conferma visita</button><button class="btn btn-outline btn-sm" onclick="__v226Copy(\'followup\')">Follow-up visita</button><button class="btn btn-outline btn-sm" onclick="__v226Whats(\'prezzo\')">WhatsApp prezzo</button><button class="btn btn-outline btn-sm" onclick="__v226Email(\'report\')">Email report</button></div>'
-      +'</div>'
-      +'<div class="v226-box"><b class="t">Deduplica assistita: confronto</b>'
-      +(dups.length?dups.map(function(g){
-          return '<div class="v226-row"><span class="main"><b class="warn">'+esc(g.label)+'</b><span class="cmp">'+g.items.map(function(x){
-            return '<div>'+g.fields.map(function(f){return '<b>'+esc(f)+':</b> '+esc(x.r[f]==null?'—':x.r[f]);}).join('<br>')+'</div>';
-          }).join('')+'</span><span class="meta">Solo confronto: nessuna fusione/cancellazione automatica.</span></span></div>';
-        }).join(''):'<div class="v226-row"><span class="main ok">Nessun doppione evidente</span></div>')
-      +'</div></div>';
-    if(old){old.innerHTML=html;old.dataset.sig=sig;return;}
-    var div=document.createElement('div');div.id='v226-immobili';div.className='v226';div.dataset.sig=sig;div.innerHTML=html;
-    sec.insertBefore(div,sec.firstChild);
+    if(old)old.remove();
   }
   var selectedVisita='';
   window.__v226Visita=function(v){selectedVisita=String(v);visitePanel(true);};
@@ -4508,20 +4473,8 @@ window.__ceInternals = {
     var div=document.createElement('div');div.id='v226-visite';div.className='v226';div.dataset.sig=sig;div.innerHTML=html;
     sec.insertBefore(div,sec.firstChild);
   }
-  function formValidation(){
-    var mq=document.getElementById('im-mq'),descr=document.getElementById('im-descr'),val=document.getElementById('im-valutazione');
-    if(val&&!val.dataset.v226){val.dataset.v226='1';val.title='Valutazione vendibilità da 0 a 100';}
-    [mq,descr].forEach(function(el){
-      if(!el||el.dataset.v226)return;el.dataset.v226='1';
-      el.addEventListener('change',function(){
-        var mentions=[],m,re=/(\d{2,4})\s*(?:m²|mq|metri quadri)/gi,txt=descr?descr.value:'';
-        while((m=re.exec(txt))!==null)mentions.push(Number(m[1]));
-        var mqv=num(mq&&mq.value);
-        if(mqv&&mentions.length&&mentions.every(function(x){return Math.abs(x-mqv)>Math.max(8,mqv*0.1);}))
-          toast('Attenzione: mq scheda '+mqv+' ≠ descrizione '+mentions.join('/'),'#D97706');
-      });
-    });
-  }
+  /* v230: scheda immobile originale — nessuna validazione iniettata. */
+  function formValidation(){}
   function mobileNav(){
     var seen={};
     document.querySelectorAll('.mob-more-item[data-mob-section]').forEach(function(el){
@@ -4757,43 +4710,11 @@ window.__ceInternals = {
     });
     return ev.sort(function(a,b){ return String(b.d||'').localeCompare(String(a.d||'')); }).slice(0,15);
   }
+  /* v230: Clienti originale ripristinata — nessun pannello iniettato
+     (timeline/privacy rimossi). Pratiche resta. */
   function clientiPanel(force){
-    var sec=document.getElementById('sec-clienti'); if(!sec) return;
-    style();
-    var clienti=arr('clienti').map(function(c,i){return {c:c,i:i};}).filter(function(x){return x.c&&!x.c.archiviato;});
-    if(!clienti.length) return;
-    if(selCli===''||!clienti.some(function(x){return String(x.i)===selCli;})) selCli=String(clienti[0].i);
-    var cur=clienti.filter(function(x){return String(x.i)===selCli;})[0];
-    var senzaConsenso=clienti.filter(function(x){return consStato(x.c,'servizio').stato==='da_chiedere'||consStato(x.c,'marketing').stato==='da_chiedere';});
-    var sig=[selCli,clienti.length,senzaConsenso.length,cur.c.prossimoContatto||''].join('~');
     var old=document.getElementById('v227-clienti');
-    if(old&&old.dataset.sig===sig&&!force) return;
-    var tl=clienteTimeline(cur.c,cur.i);
-    var html='<h3>Timeline cliente · prossima azione · privacy</h3><div class="sub">Eventi da consensi, visite, richieste e incarichi collegati. Marketing solo con consenso «sì».</div>'
-      +'<div class="tools"><label>Cliente <select onchange="__v227Cli(this.value)" aria-label="Cliente timeline">'
-      +clienti.slice(0,300).map(function(x){return '<option value="'+x.i+'" '+(String(x.i)===selCli?'selected':'')+'>'+esc(x.c.nome||'(senza nome)')+'</option>';}).join('')
-      +'</select></label>'
-      +(cur.c.tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(digits(cur.c.tel))+'">Chiama</a>':'')
-      +'<button class="btn btn-outline btn-sm" onclick="__v227Open(\'Cliente\','+cur.i+',\''+esc(cur.c.uuid||'')+'\')">Apri scheda</button>'
-      +'<button class="btn btn-outline btn-sm" onclick="window.apriConsensi&&apriConsensi()">Consensi privacy</button></div>'
-      +'<div class="v227-grid"><div class="v227-box"><b class="t">'+esc(cur.c.nome||'Cliente')+'</b>'
-      +'<div class="v227-row"><span class="main">Prossima azione<span class="meta">'+(d10(cur.c.prossimoContatto)?fmtD(cur.c.prossimoContatto):'nessuna data decisa — fissala dalla scheda')+'</span></span></div>'
-      +['servizio','marketing'].map(function(k){ var st=consStato(cur.c,k);
-          return '<div class="v227-row"><span class="main">Consenso '+(k==='servizio'?'immobili/servizio':'marketing')
-            +'<span class="meta">'+(st.data?fmtD(st.data):'')+(st.fonte?' · '+esc(st.fonte):'')+'</span></span>'
-            +'<span class="v227-badge" style="color:'+(st.stato==='si'?'#15803D':st.stato==='no'?'#B91C1C':'#B45309')+'">'+(st.stato==='si'?'Sì':st.stato==='no'?'No':'Da chiedere')+'</span></div>'; }).join('')
-      +'</div><div class="v227-box"><b class="t">Timeline</b>'
-      +(tl.length?tl.map(function(e){return '<div class="v227-row"><span class="main"><b>'+esc(e.t)+'</b>'+(e.s?'<span class="meta">'+esc(e.s)+'</span>':'')+'</span><span class="v227-badge">'+(e.d?fmtD(e.d):'—')+'</span></div>';}).join('')
-        :'<div class="v227-row"><span class="main">Nessun evento collegato</span></div>')
-      +'</div><div class="v227-box"><b class="t">Avvisi privacy ('+senzaConsenso.length+' da chiedere)</b>'
-      +(senzaConsenso.length?senzaConsenso.slice(0,8).map(function(x){
-          return '<div class="v227-row"><span class="main"><b class="warn">'+esc(x.c.nome||'(senza nome)')+'</b><span class="meta">servizio: '+consStato(x.c,'servizio').stato+' · marketing: '+consStato(x.c,'marketing').stato+'</span></span>'
-            +'<button class="btn btn-outline btn-sm" onclick="__v227Cli(\''+x.i+'\')">Vedi</button></div>'; }).join('')
-        :'<div class="v227-row"><span class="main ok">Tutti i consensi registrati</span></div>')
-      +'</div></div>';
-    if(old){ old.innerHTML=html; old.dataset.sig=sig; return; }
-    var div=document.createElement('div'); div.id='v227-clienti'; div.className='v227'; div.dataset.sig=sig; div.innerHTML=html;
-    sec.insertBefore(div,sec.firstChild);
+    if(old)old.remove();
   }
 
   /* ── 4) Checklist pratica compromesso/rogito ── */
@@ -4875,10 +4796,12 @@ window.__ceInternals = {
   /* ── 5) Accessibilità: label/focus su controlli senza nome ── */
   function a11y(){
     document.querySelectorAll('button:not([aria-label])').forEach(function(b){
+      if(b.closest&&b.closest('#sec-dashboard,#sec-immobili,#sec-clienti,#sec-scheda-immobile,#sec-scheda-cliente'))return;
       var t=(b.textContent||'').trim();
       if(!t&&b.title) b.setAttribute('aria-label',b.title);
     });
     document.querySelectorAll('input:not([aria-label]):not([id^="v227"])').forEach(function(inp){
+      if(inp.closest&&inp.closest('#sec-dashboard,#sec-immobili,#sec-clienti,#sec-scheda-immobile,#sec-scheda-cliente'))return;
       if(inp.placeholder&&!inp.getAttribute('aria-label')) inp.setAttribute('aria-label',inp.placeholder);
     });
     if(!document.documentElement.lang) document.documentElement.lang='it';
@@ -4936,21 +4859,21 @@ window.__ceInternals = {
     var st=document.createElement('style');st.id='v228-style';
     st.textContent=[
       /* Grafica: stessa palette/font, solo densità e coerenza */
-      'body.v228 .section:not(#sec-dashboard) .card{margin-bottom:10px;border-radius:10px}',
-      'body.v228 .section:not(#sec-dashboard) .card-header{padding:9px 14px;gap:8px;flex-wrap:wrap}',
-      'body.v228 .section:not(#sec-dashboard) .card-title{font-size:.9rem;line-height:1.25}',
-      'body.v228 .section:not(#sec-dashboard) .card-body{padding:12px 14px}',
-      'body.v228 .section:not(#sec-dashboard) .btn{min-height:34px;padding:6px 12px;line-height:1.15}',
-      'body.v228 .section:not(#sec-dashboard) .btn-sm{min-height:30px;padding:4px 9px!important}',
-      'body.v228 .section:not(#sec-dashboard) .badge{padding:2px 8px;letter-spacing:.25px}',
-      'body.v228 .section:not(#sec-dashboard) .filter-bar{gap:6px;margin-bottom:10px}',
-      'body.v228 .section:not(#sec-dashboard) .filter-bar input,body.v228 .section:not(#sec-dashboard) .filter-bar select{min-height:34px}',
-      'body.v228 .section:not(#sec-dashboard) .table-wrap{border-radius:8px}',
-      'body.v228 .section:not(#sec-dashboard) table{font-size:.84rem}',
-      'body.v228 .section:not(#sec-dashboard) table th,body.v228 .section:not(#sec-dashboard) table td{padding:7px 9px;vertical-align:middle}',
-      'body.v228 .section:not(#sec-dashboard) .table-wrap table thead th{position:sticky;top:0;z-index:2}',
-      'body.v228 .section:not(#sec-dashboard) table th.v228-sortable{cursor:pointer;user-select:none}',
-      'body.v228 .section:not(#sec-dashboard) table th.v228-sortable:hover{text-decoration:underline}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .card{margin-bottom:10px;border-radius:10px}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .card-header{padding:9px 14px;gap:8px;flex-wrap:wrap}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .card-title{font-size:.9rem;line-height:1.25}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .card-body{padding:12px 14px}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .btn{min-height:34px;padding:6px 12px;line-height:1.15}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .btn-sm{min-height:30px;padding:4px 9px!important}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .badge{padding:2px 8px;letter-spacing:.25px}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .filter-bar{gap:6px;margin-bottom:10px}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .filter-bar input,body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .filter-bar select{min-height:34px}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .table-wrap{border-radius:8px}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table{font-size:.84rem}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table th,body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table td{padding:7px 9px;vertical-align:middle}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .table-wrap table thead th{position:sticky;top:0;z-index:2}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table th.v228-sortable{cursor:pointer;user-select:none}',
+      'body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table th.v228-sortable:hover{text-decoration:underline}',
       'body.v228 .v225,body.v228 .v226,body.v228 .v227{margin-bottom:8px;padding:9px 11px;border-radius:10px}',
       'body.v228 .v225-grid,body.v228 .v226-grid,body.v228 .v227-grid{gap:6px}',
       'body.v228 .v225-box,body.v228 .v226-box,body.v228 .v227-box{padding:7px 9px;border-radius:8px}',
@@ -4973,7 +4896,7 @@ window.__ceInternals = {
       '.v228-empty b{color:var(--text)}',
       '#v228-status{position:fixed;right:12px;bottom:12px;z-index:13000;display:none;max-width:min(92vw,380px);padding:8px 11px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:.82rem}',
       '#v228-status.show{display:block}#v228-status.err{border-color:#DC2626;color:#B91C1C}',
-      '@media(max-width:640px){body.v228 .section:not(#sec-dashboard) .card-body{padding:10px}body.v228 .section:not(#sec-dashboard) .card-header{padding:8px 10px}body.v228 .section:not(#sec-dashboard) table{font-size:.8rem}body.v228 .section:not(#sec-dashboard) table th,body.v228 .section:not(#sec-dashboard) table td{padding:6px 7px}.v228-panel{padding:8px}.v228-row .main{min-width:150px}.v228-tools>*{flex:1 1 auto}}',
+      '@media(max-width:640px){body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .card-body{padding:10px}body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .card-header{padding:8px 10px}body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table{font-size:.8rem}body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table th,body.v228 .section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table td{padding:6px 7px}.v228-panel{padding:8px}.v228-row .main{min-width:150px}.v228-tools>*{flex:1 1 auto}}',
       '@media print{#v228-status,.v228-tools{display:none!important}}'
     ].join('');
     document.head.appendChild(st);
@@ -5128,7 +5051,7 @@ window.__ceInternals = {
     return id+'|'+idx+'|'+(el.name||el.placeholder||el.getAttribute('aria-label')||el.type||'campo');
   }
   function persistFilters(){
-    document.querySelectorAll('.section:not(#sec-dashboard) .filter-bar input,.section:not(#sec-dashboard) .filter-bar select').forEach(function(el){
+    document.querySelectorAll('.section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .filter-bar input,.section:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .filter-bar select').forEach(function(el){
       if(el.type==='password'||el.type==='file'||el.dataset.v228Filter)return;
       el.dataset.v228Filter='1';
       var key=filterKey(el),saved=ui.filters[key];
@@ -5152,7 +5075,7 @@ window.__ceInternals = {
     return {n:null,s:norm(t)};
   }
   function sortableTables(){
-    document.querySelectorAll('.section.active:not(#sec-dashboard) table').forEach(function(table){
+    document.querySelectorAll('.section.active:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) table').forEach(function(table){
       if(table.dataset.v228Sort)return;
       var head=table.querySelector('thead tr');if(!head)return;
       table.dataset.v228Sort='1';
@@ -5179,7 +5102,7 @@ window.__ceInternals = {
 
   /* Stati vuoti esistenti più utili */
   function emptyStates(){
-    document.querySelectorAll('.section.active:not(#sec-dashboard) .empty,.section.active:not(#sec-dashboard) .empty-state,.section.active:not(#sec-dashboard) .no-data').forEach(function(el){
+    document.querySelectorAll('.section.active:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .empty,.section.active:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .empty-state,.section.active:not(#sec-dashboard):not(#sec-immobili):not(#sec-clienti):not(#sec-scheda-immobile):not(#sec-scheda-cliente) .no-data').forEach(function(el){
       if(el.dataset.v228Empty)return;el.dataset.v228Empty='1';
       el.classList.add('v228-empty');
       if(!/filtri|ricerca|nuovo|aggiungi/i.test(el.textContent||'')){
@@ -5223,4 +5146,31 @@ window.__ceInternals = {
   try{new MutationObserver(function(){clean();})
     .observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
   console.info('[v229] Dashboard originale ripristinata');
+})();
+
+
+/* ═══ v230: Immobili e Clienti originali — rimuove pannelli iniettati
+   v226/v227 rimasti nel DOM dopo aggiornamento PWA e qualsiasi pannello
+   v225/v226/v227/v228 dentro Dashboard/Immobili/Clienti (incl. schede).
+   Nessun dato toccato; le altre sezioni restano migliorate. ═══ */
+(function(){
+  if(window.__v230Guard) return; window.__v230Guard=true;
+  function clean(){
+    ['v225-oggi','v227-dash','v228-oggi','v226-immobili','v227-clienti'].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.remove();
+    });
+    document.querySelectorAll(
+      '#sec-dashboard .v225,#sec-dashboard .v226,#sec-dashboard .v227,#sec-dashboard .v228-panel,'+
+      '#sec-immobili .v225,#sec-immobili .v226,#sec-immobili .v227,#sec-immobili .v228-panel,'+
+      '#sec-clienti .v225,#sec-clienti .v226,#sec-clienti .v227,#sec-clienti .v228-panel,'+
+      '#sec-scheda-immobile .v225,#sec-scheda-immobile .v226,#sec-scheda-immobile .v227,#sec-scheda-immobile .v228-panel,'+
+      '#sec-scheda-cliente .v225,#sec-scheda-cliente .v226,#sec-scheda-cliente .v227,#sec-scheda-cliente .v228-panel'
+    ).forEach(function(el){ el.remove(); });
+  }
+  clean();
+  var tries=0,timer=setInterval(function(){clean();if(++tries>=20)clearInterval(timer);},1000);
+  try{new MutationObserver(function(){clean();})
+    .observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  console.info('[v230] Immobili e Clienti originali ripristinate');
 })();
