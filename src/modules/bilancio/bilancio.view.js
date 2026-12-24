@@ -6744,3 +6744,75 @@ window.__ceInternals = {
   },true);
   console.info('[v237] Voce mobile Impronta / volto pronta nel menu Altro');
 })();
+
+/* ═══ v238: menu mobile Altro mai tagliato in alto ═══
+   Lo sheet aveva bottom fisso ma nessuna altezza massima: con molte voci
+   cresceva oltre il viewport e nascondeva handle, titolo e prima riga.
+   Ora resta dentro safe-area + bottom nav e scorre solo la griglia. */
+(function(){
+  if(window.__v238MobileMoreSheetPatch) return; window.__v238MobileMoreSheetPatch=true;
+  var style=document.createElement('style');
+  style.id='v238-mobile-more-sheet-style';
+  style.textContent=[
+    '#mob-more-panel{',
+    '  box-sizing:border-box;',
+    '  bottom:calc(82px + env(safe-area-inset-bottom,0px)) !important;',
+    '  max-height:calc(100dvh - 96px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) !important;',
+    '  overflow:hidden !important;',
+    '  overscroll-behavior:contain;',
+    '  padding:0 8px calc(8px + env(safe-area-inset-bottom,0px)) !important;',
+    '}',
+    '#mob-more-panel.open{display:flex !important;flex-direction:column !important;}',
+    '#mob-more-panel>.mob-action-handle{',
+    '  position:sticky;top:0;z-index:3;flex:0 0 auto;',
+    '  width:44px;height:5px;border-radius:999px;background:#CBD5E1;',
+    '  margin:9px auto 4px;',
+    '}',
+    '#mob-more-panel>.mob-action-title{',
+    '  position:sticky;top:18px;z-index:3;flex:0 0 auto;',
+    '  background:inherit;text-align:center;font-weight:800;color:#0F172A;',
+    '  padding:2px 8px 8px;',
+    '}',
+    'body.dark-mode #mob-more-panel>.mob-action-title{color:#F8FAFC;}',
+    '#mob-more-panel>.mob-more-grid{',
+    '  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;',
+    '  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;',
+    '  scrollbar-gutter:stable;',
+    '  padding:8px 8px 14px !important;',
+    '}',
+    '#mob-more-panel>.mob-more-grid>.mob-more-item{min-width:0;}',
+    '#mob-more-panel>div:last-child{',
+    '  position:sticky;bottom:0;z-index:3;flex:0 0 auto;',
+    '  background:inherit;padding:6px 4px calc(4px + env(safe-area-inset-bottom,0px)) !important;',
+    '  box-shadow:0 -10px 18px rgba(255,255,255,.92);',
+    '}',
+    'body.dark-mode #mob-more-panel>div:last-child{box-shadow:0 -10px 18px rgba(17,28,46,.94);}',
+    '@media (max-height:700px){',
+    '  #mob-more-panel{bottom:calc(76px + env(safe-area-inset-bottom,0px)) !important;',
+    '    max-height:calc(100dvh - 88px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) !important;}',
+    '  #mob-more-panel>.mob-more-grid{gap:8px;padding-top:4px !important;}',
+    '  #mob-more-panel .mob-more-icon{width:44px;height:44px;}',
+    '}'
+  ].join('\n');
+  (document.head||document.documentElement).appendChild(style);
+
+  function resetSheetScroll(){
+    var panel=document.getElementById('mob-more-panel');
+    if(!panel||!panel.classList.contains('open'))return;
+    var grid=panel.querySelector('.mob-more-grid');
+    panel.scrollTop=0;
+    if(grid)grid.scrollTop=0;
+  }
+  document.addEventListener('click',function(e){
+    if(e.target&&e.target.closest&&e.target.closest('#mob-nav-more-btn')){
+      requestAnimationFrame(resetSheetScroll);
+      setTimeout(resetSheetScroll,60);
+    }
+  },true);
+  var panel=document.getElementById('mob-more-panel');
+  if(panel&&window.MutationObserver){
+    new MutationObserver(function(){resetSheetScroll();})
+      .observe(panel,{attributes:true,attributeFilter:['class']});
+  }
+  console.info('[v238] Menu mobile Altro contenuto nel viewport con scroll interno');
+})();
