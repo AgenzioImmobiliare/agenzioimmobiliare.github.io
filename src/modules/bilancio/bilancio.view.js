@@ -580,15 +580,26 @@ function ceCalcola(anno){
     var sommaRighe = 0;
     righe.forEach(function(r){ sommaRighe += _ceN(r && r.importo); });
     if(tot <= 0) tot = sommaRighe;
-    if(_ceAnno(f.scadenza) !== anno && _ceAnno(f.dataPagamento) !== anno) return;
+    /* v251 rollover: competenza e cassa possono cadere in anni diversi.
+       L'Effettivo segue la scadenza, la cassa il pagamento: mai entrambi
+       in entrambi gli anni (un F24 scaduto 31/12 e pagato 01/01 era
+       contato due volte). */
     var pag = String(f.stato||'') === 'pagato';
-    tasse += tot; qT++;
-    maturatoSez.imposte += tot;
-    if(pag) pagatoSez.imposte += tot;
-    if(pag) CD.imposte.push({et:(f.descrizione || 'F24'), imp:_ceArr(tot),
-      data:(f.dataPagamento || f.scadenza), nota:''});
-    if(!pag) tasseAperte += tot;
-    var quando = (f.dataPagamento || f.scadenza);
+    var inCompetenza = ((_ceAnno(f.scadenza) || _ceAnno(f.dataPagamento)) === anno);
+    var inCassa = pag && ((_ceAnno(f.dataPagamento) || _ceAnno(f.scadenza)) === anno);
+    if(!inCompetenza && !inCassa) return;
+    if(inCompetenza){
+      tasse += tot; qT++;
+      maturatoSez.imposte += tot;
+      if(!pag) tasseAperte += tot;
+    }
+    if(inCassa){
+      pagatoSez.imposte += tot;
+      CD.imposte.push({et:(f.descrizione || 'F24'), imp:_ceArr(tot),
+        data:(f.dataPagamento || f.scadenza), nota:''});
+    }
+    if(!inCompetenza) return;
+    var quando = (f.scadenza || f.dataPagamento);
     var eti = (f.descrizione || 'F24');
     var stato = pag ? 'versato' : 'da versare';
 
@@ -2376,6 +2387,8 @@ function ceDisegna(){
 window.apriContoEconomico = function(){
   chiudiContoEconomico();
   _ceAnnoSel = new Date().getFullYear();
+  _ceCFMese = new Date().getMonth(); /* v251: a gennaio non riaprire Costi fissi su dicembre */
+  try{ if(typeof window.__ceRegistroReset === 'function') window.__ceRegistroReset(); }catch(e){}
   _ceFormSez = null; _ceEditId = null;
   var w = document.createElement('div');
   w.id = 'ce-wrap';
@@ -3827,8 +3840,10 @@ window.__ceInternals = {
         var data=regDataISO(f.dataPagamento||f.scadenza);
         var annoF=data?+data.slice(0,4):null;
         var scad=regDataISO(f.scadenza);
-        if(annoF!==+anno&&(!scad||+scad.slice(0,4)!==+anno)) return;
         if(!data) data=scad;
+        /* v251: il Registro è per data movimento; una riga datata 2028
+           non deve stare nel Registro 2027 solo perché scadeva nel 2027. */
+        if(!data||+data.slice(0,4)!==+anno) return;
         var pag=String(f.stato||'')==='pagato';
         var righe=Array.isArray(f.righe)?f.righe:[];
         var somma=righe.reduce(function(t,r){return t+_ceN(r&&r.importo);},0);
@@ -3882,6 +3897,7 @@ window.__ceInternals = {
       return true;
     });
   }
+  window.__ceRegistroReset=function(){ registroFiltro={mese:'',categoria:'',q:''}; registroFocusQ=false; };
   window.__ceRegistroFiltro=function(campo,valore){
     registroFiltro[campo]=String(valore||'');
     if(campo==='q') registroFocusQ=true;
@@ -4156,7 +4172,7 @@ window.__ceInternals = {
       n:registroRows.length};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata;}); }catch(e){}
-    var sig=['v250',anno,doc,vista,vistaBilancio,prosp,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
+    var sig=['v251',anno,doc,vista,vistaBilancio,prosp,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
       registroRows.map(function(r){return [r.data,r.descrizione,r.categoria,r.entrata,r.uscita,r.saldo].join(':');}).join(','),
       voci.map(function(v){return [v.id,v.etichetta,v.importo,v.sezione,v.data,v.natura,v.ambito,v.categoriaSpesa,v.ricorrenza,v.costoFissoId].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
@@ -4170,7 +4186,9 @@ window.__ceInternals = {
     }
     if(old) old.remove();
     var vistaNome={effettivo:'Effettivo',provvisorio:'Provvisorio',registro:'Registro contabile',confronto:'Confronto'}[vistaBilancio]||vistaBilancio;
-    var anni=[]; for(var a=anno-3;a<=anno+1;a++) anni.push(a);
+    var annoOggi=new Date().getFullYear(), anni=[];
+    for(var a=annoOggi-3;a<=annoOggi+1;a++) anni.push(a);
+    if(anni.indexOf(anno)<0){ anni.push(anno); anni.sort(function(x,y){return x-y;}); }
     var nav=[['economico','Riepilogo'],['cassa','Movimenti'],['costi','Costi fissi'],['mensile','Mese per mese']]
       .map(function(x){return '<button type="button" class="'+(doc===x[0]?'on':'')+'" onclick="__ceRdVai(\''+x[0]+'\')">'+x[1]+'</button>';}).join('');
     var card=function(et,val,col,sot){
@@ -4272,7 +4290,7 @@ window.__ceInternals = {
     corpo.classList.toggle('ce-registro-on',vistaBilancio==='registro');
     if(registroFocusQ){ registroFocusQ=false; var qEl=document.getElementById('ce-reg-q');
       if(qEl){ qEl.focus(); try{qEl.setSelectionRange(qEl.value.length,qEl.value.length);}catch(e){} } }
-    console.info(LOG,'bilancio v250 unico: Effettivo/Provvisorio/Registro/Confronto',doc,vistaBilancio);
+    console.info(LOG,'bilancio v251 unico: Effettivo/Provvisorio/Registro/Confronto',doc,vistaBilancio);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */

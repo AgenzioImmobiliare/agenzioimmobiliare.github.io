@@ -381,7 +381,9 @@ function objSerie(id, anno, ctx){
   for(var m=0;m<12;m++){
     auto[m] = objArr(auto[m]);
     var v = st ? st[m] : null;
-    var aMano = (v !== null && v !== undefined && v !== '' && isFinite(objNum(v)) && String(v).trim() !== '');
+    var aMano = (v !== null && v !== undefined && v !== '' && isFinite(objNum(v)) && String(v).trim() !== ''
+      /* v251: uno storico scritto in un mese futuro non è ancora "fatto" */
+      && (anno < ctx.oggi.anno || (anno === ctx.oggi.anno && (m+1) <= ctx.oggi.mese)));
     mano.push(aMano);
     fatto[m] = aMano ? objNum(v) : auto[m];
   }
@@ -529,9 +531,18 @@ function objCalcola(anno, ctx){
   ctx = ctx || objContesto();
   var tg = objTargetInd('gci', anno, ctx);
   var tEff = objArr(tg.mesi.reduce(function(a,b){ return a+b; }, 0));
-  var R = objRiepilogo({anno:anno, targetAnno:tEff, incassi:E.incassi,
+  /* v251 rollover: una provvigione datata dicembre non è "incassata" a
+     gennaio. Il realizzato dell'anno in corso (o futuro) conta solo fino
+     a oggi, come già faceva la griglia indicatori con l'agenda futura. */
+  var incassiFinoOggi = E.incassi.filter(function(r){
+    var dd = objData(r.data); return dd && objNonDopo(dd, oggi);
+  });
+  var incassiRealizzati = incassiFinoOggi.filter(function(r){
+    var dd = objData(r.data); return dd && dd.anno === anno;
+  });
+  var R = objRiepilogo({anno:anno, targetAnno:tEff, incassi:incassiRealizzati,
                         oggi:oggi, sogliaLinea:cfg.sogliaLinea, pesi:tg.mesi});
-  R.cfg = cfg; R.incassi = E.incassi; R.scarti = E.scarti; R.modoGci = tg.modo;
+  R.cfg = cfg; R.incassi = incassiRealizzati; R.scarti = E.scarti; R.modoGci = tg.modo;
 
   // Funnel: quante vendite/incarichi/valutazioni servono per il target.
   var pm = objNum(cfg.provvMedia);
@@ -543,7 +554,7 @@ function objCalcola(anno, ctx){
     venditeServono:   venditeServ,
     incarichiServono: (venditeServ != null && iv > 0) ? Math.ceil(venditeServ*iv) : null,
     valutazServono:   (venditeServ != null && iv > 0 && vi > 0) ? Math.ceil(venditeServ*iv*vi) : null,
-    venditeFatte: E.incassi.length
+    venditeFatte: incassiRealizzati.length
   };
   /* [14 set 2026] DA QUI A DICEMBRE. Il funnel sopra risponde a "cosa
      serviva per l'anno": a settembre è una domanda archeologica. Quella utile
@@ -573,11 +584,11 @@ function objCalcola(anno, ctx){
      dato manca, non mostrato uno zero che sembrerebbe un risultato. */
   R.precedente = (function(){
     var ap = anno - 1;
-    var cons = objConsuntivoMensile(E.incassi, ap);
+    var cons = objConsuntivoMensile(incassiFinoOggi, ap);
     var cum = [], acc = 0;
     for(var i=0;i<12;i++){ acc += cons.mesi[i]; cum.push(objArr(acc)); }
     var totale = objArr(acc);
-    var aPari = objFinoAllaData(E.incassi, ap, (oggi.anno === anno) ? oggi : null);
+    var aPari = objFinoAllaData(incassiFinoOggi, ap, (oggi.anno === anno) ? oggi : null);
     var cfgPrec = objLeggi(ap);
     var delta = null, deltaPerc = null;
     if(cons.usati > 0 && aPari.totale > 0){

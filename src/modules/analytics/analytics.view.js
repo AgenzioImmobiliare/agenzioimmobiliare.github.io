@@ -601,7 +601,23 @@ function renderAnalytics() {
 var _sPD=0,_sDF=null,_sDT=null,_sAg='',_sCh={};
 var PAL={blue:['#2563EB','#3B82F6','#60A5FA','#93C5FD'],green:['#15803D','#16A34A','#22C55E','#4ADE80'],gold:['#B45309','#D97706','#F59E0B','#FCD34D'],purple:['#7C3AED','#8B5CF6','#A78BFA','#C4B5FD'],red:['#DC2626','#EF4444','#F87171'],teal:['#0F766E','#0D9488','#14B8A6'],orange:['#C2410C','#EA580C','#F97316'],mixed:['#2563EB','#16A34A','#D97706','#7C3AED','#DC2626','#0F766E','#C2410C','#0369A1']};
 
-function _fD(arr,f){if(!arr||!arr.length)return[];var fr=_sDF?new Date(_sDF):null,to=_sDT?new Date(_sDT):null;if(!fr&&_sPD>0){var n=new Date();fr=new Date(n.getTime()-_sPD*86400000);}return arr.filter(function(item){var raw=item[f]||item.data||item.creato||item.dataRogito||'';if(!raw)return _sPD===0;var d=new Date(raw);if(isNaN(d))return true;if(fr&&d<fr)return false;if(to&&d>to)return false;return true;});}
+function _anData(v){if(!v)return null;var s=String(v).trim();var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return new Date(+m[1],+m[2]-1,+m[3]);var d=new Date(s);return isNaN(d.getTime())?null:d;}
+function _fD(arr,f){
+  if(!arr||!arr.length)return[];
+  /* v251 rollover: "ultimi 30 giorni" non deve includere il futuro e il
+     giorno finale personalizzato è inclusivo anche con orari (10:00). */
+  var fr=_sDF?_anData(_sDF):null,to=_sDT?_anData(_sDT):null;
+  if(to)to.setHours(23,59,59,999);
+  if(!fr&&_sPD>0){var n=new Date();fr=new Date(n.getFullYear(),n.getMonth(),n.getDate()-_sPD+1);to=new Date(n.getFullYear(),n.getMonth(),n.getDate(),23,59,59,999);}
+  return arr.filter(function(item){
+    var raw=item[f]||item.data||item.creato||item.dataRogito||'';
+    if(!raw)return _sPD===0&&!_sDF&&!_sDT;
+    var d=_anData(raw);if(!d)return true;
+    if(fr&&d<fr)return false;
+    if(to&&d>to)return false;
+    return true;
+  });
+}
 function _anNorm(s){return (s==null?'':String(s)).trim().toLowerCase();}
 function _agName(o){
   // Nome agente da un record: campo agente, oppure risolto da agenteRef/agenteIdx
@@ -624,7 +640,7 @@ function _eu(n){if(!n&&n!==0)return'\u2014';return'\u20ac '+Number(n).toLocaleSt
 function _pc(n,d){return d?(n/d*100).toFixed(1)+'%':'0%';}
 function _mk(d){var dt=new Date(d);if(isNaN(dt.getTime()))return'';return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');}
 function _ml(k){var p=k.split('-');var m=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];return m[parseInt(p[1])-1]+' '+p[0].slice(2);}
-function _lm(n){var r=[],now=new Date();for(var i=n-1;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth()-i,1);r.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}return r;}
+function _lm(n,end){var r=[],now=(end?_anData(end):null)||new Date();for(var i=n-1;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth()-i,1);r.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}return r;}
 function _dc(id){if(_sCh[id]){try{_sCh[id].destroy();}catch(e){}delete _sCh[id];}}
 function _mc(id,cfg){_dc(id);var c=document.getElementById(id);if(!c)return;_sCh[id]=new Chart(c.getContext('2d'),cfg);return _sCh[id];}
 function _dm(t,s){var o=Object.assign({},t);for(var k in s){if(s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k])&&t[k]&&typeof t[k]==='object'&&!Array.isArray(t[k]))o[k]=_dm(t[k],s[k]);else o[k]=s[k];}return o;}
@@ -943,8 +959,9 @@ function rPan(){
   var prov=prat.reduce(function(s,p){return s+(parseFloat(p.provvigione)||0);},0);
   var att=imm.filter(function(i){return i.stato==='attivo';}).length;
   var rog=prat.filter(function(p){return['venduto','chiuso','vendita'].includes((p.stato||'').toLowerCase());}).length;
-  var d30=new Date();d30.setDate(d30.getDate()+30);
-  var inc=imm.filter(function(im){return im.incFine&&new Date(im.incFine+'T00:00:00')<=d30&&new Date(im.incFine+'T00:00:00')>=new Date();}).length;
+  var _oggiD=new Date(),_d30=new Date(_oggiD.getFullYear(),_oggiD.getMonth(),_oggiD.getDate()+30);
+  var _iso=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  var inc=imm.filter(function(im){var f=String(im.incFine||'').slice(0,10);return f&&f>=_iso(_oggiD)&&f<=_iso(_d30);}).length;
   var ke=document.getElementById('an-kpi-panoramica');if(!ke)return;
   ke.innerHTML=
     _kpi('blue','<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',imm.length,'Immobili in portafoglio')+
@@ -954,9 +971,9 @@ function rPan(){
     _kpi('teal','<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',vis.length,'Visite effettuate')+
     _kpi('red','<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',att,'Immobili attivi')+
     _kpi('orange','<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/>',inc,'Incarichi scad. 30gg');
-  var mn=_lm(_sPD<=90?6:(_sPD<=365?12:18));
+  var mn=_lm(_sPD<=90?6:(_sPD<=365?12:18),_sDT);
   var im2={},pr2={};mn.forEach(function(m){im2[m]=0;pr2[m]=0;});
-  imm.forEach(function(i){var k=_mk(i.data||'');if(k&&im2.hasOwnProperty(k))im2[k]++;});
+  _fA(_fD(imm,'data')).forEach(function(i){var k=_mk(i.data||'');if(k&&im2.hasOwnProperty(k))im2[k]++;});
   prat.forEach(function(p){var k=_mk(p.dataRogito||'');if(k&&pr2.hasOwnProperty(k))pr2[k]++;});
   _mc('an-chart-portafoglio',{type:'bar',data:{labels:mn.map(_ml),datasets:[{label:'Nuovi incarichi',data:mn.map(function(m){return im2[m]||0;}),backgroundColor:'rgba(37,99,235,0.75)',borderRadius:5,borderSkipped:false},{label:'Rogiti',data:mn.map(function(m){return pr2[m]||0;}),backgroundColor:'rgba(21,128,61,0.75)',borderRadius:5,borderSkipped:false}]},options:_co({})});
   var tc={};imm.forEach(function(i){var t=i.tipo||'Altro';tc[t]=(tc[t]||0)+1;});var tk=Object.keys(tc).sort(function(a,b){return tc[b]-tc[a];}).slice(0,7);
@@ -1019,11 +1036,12 @@ function rVend(){
   var pm=ro.length?Math.round(tv/ro.length):0;
   var ke=document.getElementById('an-kpi-vendite');if(!ke)return;
   ke.innerHTML=_kpi('green','<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>',ro.length,'Rogiti nel periodo')+_kpi('gold','<line x1="12" y1="1" x2="12" y2="23"/>',_eu(tv),'Volume transazioni')+_kpi('blue','<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',_eu(tp),'Provvigioni totali (lordo)')+_kpi('gold','<path d="M3 21h18M5 21V7l7-4 7 4v14"/>',_eu(tAgz),'Quota Agenzia')+_kpi('green','<circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0113 0"/>',_eu(tAgL),'Quota Agenti (lordo)')+_kpi('teal','<circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0113 0"/>',_eu(tAgN),'Quota Agenti (netto)')+_kpi('purple','<rect x="2" y="3" width="20" height="14" rx="2"/>',_eu(pm),'Prezzo medio rogito')+_kpi('orange','<circle cx="12" cy="12" r="10"/>',pa.filter(function(p){return!['venduto','chiuso','vendita'].includes((p.stato||'').toLowerCase());}).length,'In corso');
-  var mn=_lm(_sPD<=90?6:12);var vbm={},pbm={};mn.forEach(function(m){vbm[m]=0;pbm[m]=0;});
+  var mn=_lm(_sPD<=90?6:12,_sDT);var vbm={},pbm={};mn.forEach(function(m){vbm[m]=0;pbm[m]=0;});
   ro.forEach(function(p){var k=_mk(p.dataRogito||'');if(k&&vbm.hasOwnProperty(k)){vbm[k]+=parseFloat(p.importoVendita)||0;pbm[k]+=parseFloat(p.provvigione)||0;}});
   // Aggiungi al grafico le provvigioni non collegate ad alcuna pratica.
   (data._provOrfane||[]).forEach(function(pv){
     var dt=pv.dataPagamento||pv.data||pv.dataCreazione||pv.drogito||'';
+    if(dt&&!_fD([{data:dt}],'data').length)return;
     var k=_mk(dt);
     if(k&&pbm.hasOwnProperty(k)){
       pbm[k]+=(parseFloat(pv.totale)||(parseFloat(pv.quotaV)||0)+(parseFloat(pv.quotaA)||0));
@@ -1047,7 +1065,7 @@ function rVis(){
   var neg=vis.filter(function(v){return['RIFIUTATO','NEGATIVO'].includes((v.esito||'').toUpperCase());}).length;
   var ke=document.getElementById('an-kpi-visite');if(!ke)return;
   ke.innerHTML=_kpi('blue','<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',vis.length,'Visite nel periodo')+_kpi('green','<polyline points="20 6 9 17 4 12"/>',pos,'Esito positivo')+_kpi('red','<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',neg,'Esito negativo')+_kpi('gold','<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',vis.length?(vis.length/((_sPD||365)/7)).toFixed(1):'0','Media visite/settimana')+_kpi('purple','<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>',att.length,'Attivit\u00e0')+_kpi('teal','<rect x="3" y="4" width="18" height="18" rx="2"/>',pos&&vis.length?_pc(pos,vis.length):'\u2014','Conv. visita');
-  var mn=_lm(_sPD<=90?6:12);var vm={};mn.forEach(function(m){vm[m]=0;});vis.forEach(function(v){var k=_mk(v.data||'');if(k&&vm.hasOwnProperty(k))vm[k]++;});
+  var mn=_lm(_sPD<=90?6:12,_sDT);var vm={};mn.forEach(function(m){vm[m]=0;});vis.forEach(function(v){var k=_mk(v.data||'');if(k&&vm.hasOwnProperty(k))vm[k]++;});
   _mc('an-chart-visite-mese',{type:'bar',data:{labels:mn.map(_ml),datasets:[{label:'Visite',data:mn.map(function(m){return vm[m]||0;}),backgroundColor:'rgba(37,99,235,0.7)',borderRadius:5,borderSkipped:false}]},options:_co({})});
   _mc('an-chart-esito-visite',{type:'doughnut',data:{labels:['Positivo','Negativo','In attesa'],datasets:[{data:[pos,neg,vis.length-pos-neg],backgroundColor:[PAL.green[0],PAL.red[0],PAL.gold[1]],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:8}}}}});
   _rheat(vis,att);
@@ -1060,7 +1078,7 @@ function rVis(){
 function _rheat(vis,att){
   var el=document.getElementById('an-heatmap-activity');if(!el)return;
   var dm={};var td=new Date();td.setHours(0,0,0,0);var st=new Date(td.getTime()-364*86400000);
-  for(var i=0;i<365;i++){var d=new Date(st.getTime()+i*86400000);dm[d.toISOString().slice(0,10)]=0;}
+  for(var i=0;i<365;i++){var d=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i);dm[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')]=0;}
   vis.forEach(function(v){var k=(v.data||'').slice(0,10);if(dm.hasOwnProperty(k))dm[k]++;});
   (att||[]).forEach(function(a){var k=(a.data||a.creato||'').slice(0,10);if(dm.hasOwnProperty(k))dm[k]+=0.5;});
   var mx=Math.max.apply(null,Object.values(dm))||1;var dy=Object.keys(dm).sort();
