@@ -285,6 +285,19 @@ export class OtpVisitaStore {
       }
       return Response.json({ok:false,error:'Chiave WebAuthn non valida'},{status:400});
     }
+    /* v242 Widget Android: chiavi interne namespaced */
+    if(String(body.op||'').startsWith('wg-')){
+      const key=String(body.key||'');
+      if(!/^wg-(tok|user|snap):[A-Za-z0-9_-]{2,128}$/.test(key))
+        return Response.json({ok:false,error:'Chiave widget non valida'},{status:400});
+      if(body.op==='wg-get'){
+        const value=await this.ctx.storage.get(key);
+        return Response.json({ok:!!value,value:value||null},{status:value?200:404});
+      }
+      if(body.op==='wg-put'){ await this.ctx.storage.put(key,body.value); return Response.json({ok:true}); }
+      if(body.op==='wg-delete'){ await this.ctx.storage.delete(key); return Response.json({ok:true}); }
+      return Response.json({ok:false,error:'Operazione widget non valida'},{status:400});
+    }
     return Response.json({ok:false},{status:400});
   }
 }
@@ -695,6 +708,69 @@ async function handleWebAuthn(request,env,body){
   }
   return otpJson(request,{ok:false,error:'Azione passkey non riconosciuta'},400);
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   v242 WIDGET ANDROID "COSE DA FARE"
+   - Snapshot attività (top Centrale Opportunità, senza telefoni)
+     pubblicato dal gestionale autenticato Firebase.
+   - Il widget legge con token personale generato/revocabile dal
+     gestionale; nel server resta solo hash SHA-256 del token.
+   - Nessun dato pubblico: senza token valido risposta 401.
+   ══════════════════════════════════════════════════════════════════ */
+async function wgGet(env,key){ const r=await otpStore(env,{op:'wg-get',key}); return r.data.value||null; }
+async function wgPut(env,key,value){ await otpStore(env,{op:'wg-put',key,value}); }
+async function wgDelete(env,key){ await otpStore(env,{op:'wg-delete',key}); }
+function wgUserKey(uid){ return 'wg-user:'+uid; }
+async function handleWidget(request,env,body){
+  const action=String(body.action||'');
+  if(action==='snapshot-get'){
+    const auth=request.headers.get('Authorization')||'';
+    const token=auth.startsWith('Bearer ')?auth.slice(7).trim():'';
+    if(!/^wg_[A-Za-z0-9_-]{20,80}$/.test(token))
+      return otpJson(request,{ok:false,error:'Token widget mancante'},401);
+    const rec=await wgGet(env,'wg-tok:'+await sha256Hex(token));
+    if(!rec||!rec.uid) return otpJson(request,{ok:false,error:'Token widget non valido o revocato'},401);
+    const snap=await wgGet(env,'wg-snap:'+rec.uid);
+    return otpJson(request,{ok:true,snapshot:snap||null});
+  }
+  const user=await verifyFirebaseToken(request);
+  if(action==='token-create'){
+    const prev=await wgGet(env,wgUserKey(user.sub));
+    if(prev&&prev.tokenHash) await wgDelete(env,'wg-tok:'+prev.tokenHash);
+    const token='wg_'+randomToken(32), hash=await sha256Hex(token);
+    const now=new Date().toISOString();
+    await wgPut(env,'wg-tok:'+hash,{uid:user.sub,createdAt:now});
+    await wgPut(env,wgUserKey(user.sub),{tokenHash:hash,createdAt:now});
+    return otpJson(request,{ok:true,token,createdAt:now});
+  }
+  if(action==='token-revoke'){
+    const prev=await wgGet(env,wgUserKey(user.sub));
+    if(prev&&prev.tokenHash) await wgDelete(env,'wg-tok:'+prev.tokenHash);
+    await wgDelete(env,wgUserKey(user.sub));
+    return otpJson(request,{ok:true,revoked:true});
+  }
+  if(action==='token-status'){
+    const prev=await wgGet(env,wgUserKey(user.sub));
+    const snap=await wgGet(env,'wg-snap:'+user.sub);
+    return otpJson(request,{ok:true,active:!!(prev&&prev.tokenHash),
+      createdAt:prev?prev.createdAt||null:null,
+      snapshotAt:snap?snap.updatedAt||null:null,
+      tasks:snap&&Array.isArray(snap.tasks)?snap.tasks.length:0});
+  }
+  if(action==='snapshot-push'){
+    const raw=Array.isArray(body.tasks)?body.tasks.slice(0,10):[];
+    const tasks=raw.map(t=>({
+      title:cleanText(t&&t.title,90), detail:cleanText(t&&t.detail,140),
+      type:cleanText(t&&t.type,24), score:Math.max(0,Math.min(100,Math.round(Number(t&&t.score)||0))),
+      due:/^\d{4}-\d{2}-\d{2}$/.test(String(t&&t.due||''))?String(t.due):''
+    })).filter(t=>t.title);
+    const snap={date:cleanText(body.date,40),updatedAt:new Date().toISOString(),tasks};
+    await wgPut(env,'wg-snap:'+user.sub,snap);
+    return otpJson(request,{ok:true,tasks:tasks.length,updatedAt:snap.updatedAt});
+  }
+  return otpJson(request,{ok:false,error:'Azione widget non riconosciuta'},400);
+}
+
 export const __webauthnTest={cborDecode,coseToJwk,parseAuthData,parseClientData,derEcdsaToRaw,verifyPasskeySignature,b64urlDecode};
 
 
@@ -717,6 +793,12 @@ export default {
       catch(e){ return otpJson(request,{ok:false,error:String(e.message||e)},e.status||500); }
     }
 
+    if(_url.pathname==='/widget'){
+      if(request.method==='OPTIONS') return new Response(null,{status:204,headers:otpCors(request)});
+      if(request.method!=='POST') return otpJson(request,{ok:false,error:'Method not allowed'},405);
+      try{ return await handleWidget(request,env,await request.json().catch(()=>({}))); }
+      catch(e){ return otpJson(request,{ok:false,error:String(e.message||e)},e.status||500); }
+    }
     /* ── CORS ───────────────────────────────────────────────────── */
     const corsHeaders = {
       'Access-Control-Allow-Origin':  '*',

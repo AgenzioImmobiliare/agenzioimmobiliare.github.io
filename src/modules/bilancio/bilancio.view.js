@@ -6218,6 +6218,7 @@ window.__ceInternals = {
   };
   window.__v234Set=function(k,v){ui[k]=v;render();};
   window.__v234Refresh=function(){render();toast('Opportunità aggiornate');};
+  window.__v234Items=function(){return items();};
   window.__v234Action=function(id,mode){
     var o=registry[id]||items().filter(function(x){return x.id===id;})[0];if(!o)return;
     if(mode==='copy'){copyText(o.text);return;}
@@ -7408,4 +7409,112 @@ window.__ceInternals = {
     stato:function(){return S?{registrando:S.registrando,counting:S.counting,noAudio:S.noAudio,
       mime:S.mime,uuid:S.uuid,durata:S.durata,blob:!!S.blob,chunks:S.chunks.length}:null;}};
   console.info('[v240] Gobbo immobile pronto: copione da scheda senza prezzo, REC/countdown, recupero clip');
+})();
+
+/* ═══ v242: Widget Android "Cose da fare" ═══
+   Pannello in Backup: genera/revoca token personale (mostrato una volta),
+   invia snapshot top attività Centrale Opportunità al Worker (senza
+   telefoni). L'app Android legge con quel token. Dashboard, Immobili e
+   Clienti non toccate. */
+(function(){
+  if(window.__v242WidgetPatch) return; window.__v242WidgetPatch=true;
+  var state={msg:'',token:'',status:null,busy:false};
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function toast(m,c){try{window.showToast&&window.showToast(m,'',c||'#15803D');}catch(e){}}
+  function workerUrl(){
+    try{var s=localStorage.getItem('v233_otp_worker');if(s)return s.replace(/\/+$/,'');}catch(e){}
+    return 'https://fetch-site-emails.immobiliare-agropoli.workers.dev';
+  }
+  function user(){try{return window.firebase&&firebase.auth&&firebase.auth().currentUser;}catch(e){return null;}}
+  async function api(action,extra){
+    var u=user(); if(!u) throw new Error('Accedi prima al gestionale');
+    var r=await fetch(workerUrl()+'/widget',{method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+(await u.getIdToken())},
+      body:JSON.stringify(Object.assign({action:action},extra||{}))});
+    var d=await r.json().catch(function(){return{};});
+    if(!r.ok||!d.ok) throw new Error(d.error||('Errore '+r.status));
+    return d;
+  }
+  function tasks(){
+    var items=[];
+    try{ if(typeof window.__v234Items==='function') items=window.__v234Items()||[]; }catch(e){}
+    return items.slice(0,8).map(function(o){
+      return {title:String(o.name||o.type||'Attività').slice(0,90),
+        detail:String(o.why||'').slice(0,140), type:String(o.type||'').slice(0,24),
+        score:Number(o.score)||0, due:/^\d{4}-\d{2}-\d{2}$/.test(String(o.due||''))?o.due:''};
+    });
+  }
+  async function push(silent){
+    var d=new Date();
+    var label=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+    var r=await api('snapshot-push',{date:label,tasks:tasks()});
+    try{localStorage.setItem('v242_widget_enabled','1');localStorage.setItem('v242_widget_last',String(Date.now()));}catch(e){}
+    if(!silent) toast('Widget aggiornato: '+r.tasks+' attività');
+    return r;
+  }
+  window.__v242WidgetCreate=async function(){
+    if(state.busy)return; state.busy=true; render();
+    try{ var r=await api('token-create'); state.token=r.token; state.msg='Token generato: copialo ora, non verrà mostrato di nuovo. Il precedente è revocato.';
+      await push(true); await refresh(); }
+    catch(e){ state.msg=String(e.message||e); }
+    state.busy=false; render();
+  };
+  window.__v242WidgetRevoke=async function(){
+    if(!window.confirm('Revoco il token? Il widget sul telefono smetterà di aggiornarsi.'))return;
+    try{ await api('token-revoke'); state.token=''; state.msg='Token revocato.';
+      try{localStorage.removeItem('v242_widget_enabled');}catch(e){} await refresh(); }
+    catch(e){ state.msg=String(e.message||e); }
+    render();
+  };
+  window.__v242WidgetPush=async function(){
+    try{ await push(false); await refresh(); }catch(e){ state.msg=String(e.message||e); }
+    render();
+  };
+  window.__v242WidgetCopy=function(){
+    if(state.token&&navigator.clipboard)navigator.clipboard.writeText(state.token).then(function(){toast('Token copiato');});
+  };
+  async function refresh(){
+    try{ state.status=await api('token-status'); }catch(e){ state.status=null; }
+  }
+  function html(){
+    var st=state.status;
+    var stato=st?(st.active?'Token attivo'+(st.createdAt?' dal '+new Date(st.createdAt).toLocaleDateString('it-IT'):''):'Nessun token attivo')
+      +(st.snapshotAt?' · ultimo invio '+new Date(st.snapshotAt).toLocaleString('it-IT')+' ('+st.tasks+' attività)':' · nessuno snapshot inviato'):'Stato non letto (accedi e ricarica)';
+    return '<h3>Widget Android · Cose da fare</h3>'
+      +'<div class="sub">Widget sulla schermata del telefono con le prime attività della Centrale Opportunità. '
+      +'Genera il token, incollalo nell’app “Cose da fare” e aggiungi il widget alla home. Senza telefoni nello snapshot.</div>'
+      +'<div class="sub"><b>'+esc(stato)+'</b></div>'
+      +(state.token?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><input readonly value="'+esc(state.token)+'" style="flex:1;min-width:200px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)">'
+        +'<button class="btn btn-primary btn-sm" onclick="__v242WidgetCopy()">Copia token</button></div>':'')
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+      +'<button class="btn btn-primary btn-sm" '+(state.busy?'disabled':'')+' onclick="__v242WidgetCreate()">Genera nuovo token</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v242WidgetPush()">Invia attività ora</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v242WidgetRevoke()">Revoca token</button></div>'
+      +(state.msg?'<div class="sub" style="margin-top:6px">'+esc(state.msg)+'</div>':'');
+  }
+  function render(){
+    var sec=document.getElementById('sec-backup'); if(!sec)return;
+    var el=document.getElementById('v242-widget-panel');
+    if(!el){ el=document.createElement('div'); el.id='v242-widget-panel'; el.className='card';
+      el.style.cssText='padding:11px;margin:8px 0'; sec.appendChild(el); }
+    var h=html(); if(el.innerHTML!==h) el.innerHTML=h;
+    document.querySelectorAll('#sec-dashboard #v242-widget-panel,#sec-immobili #v242-widget-panel,#sec-clienti #v242-widget-panel')
+      .forEach(function(x){x.remove();});
+  }
+  render(); refresh().then(render);
+  /* Invio automatico: se il widget è stato attivato, snapshot fresco
+     all'apertura e ogni 30 minuti mentre il gestionale è aperto. */
+  setTimeout(function(){
+    try{
+      if(localStorage.getItem('v242_widget_enabled')==='1'&&user()){
+        var last=Number(localStorage.getItem('v242_widget_last')||0);
+        if(Date.now()-last>10*60000) push(true).catch(function(){});
+      }
+    }catch(e){}
+  },6000);
+  setInterval(function(){
+    try{ if(localStorage.getItem('v242_widget_enabled')==='1'&&user()) push(true).catch(function(){}); }catch(e){}
+  },30*60000);
+  var tries=0,timer=setInterval(function(){render();if(++tries>=40)clearInterval(timer);},1500);
+  console.info('[v242] Widget Android: pannello token/snapshot in Backup');
 })();
