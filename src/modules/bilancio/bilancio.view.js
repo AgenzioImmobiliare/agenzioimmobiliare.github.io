@@ -3957,8 +3957,8 @@ window.__ceInternals = {
      La shell chiarisce ambito/anno/azioni; il dettaglio contabile esistente
      resta sotto, con testata e comandi storici nelle opzioni avanzate. */
   function ceRdStyle(){
-    if(document.getElementById('ce-redesign-style-v248')) return;
-    var st=document.createElement('style'); st.id='ce-redesign-style-v248';
+    if(document.getElementById('ce-redesign-style-v250')) return;
+    var st=document.createElement('style'); st.id='ce-redesign-style-v250';
     st.textContent=[
       '#ce-wrap .ce-rd{font-family:inherit;color:var(--text);margin:0 0 8px;height:auto;min-height:0}',
       '#ce-wrap .ce-rd-head{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:7px}',
@@ -3981,8 +3981,8 @@ window.__ceInternals = {
       '#ce-wrap .ce-rd-nav{display:flex;gap:4px;flex-wrap:wrap;padding:3px;border:1px solid var(--border);border-radius:11px;background:var(--bg2);margin:7px 0}',
       '#ce-wrap .ce-rd-nav button{flex:1;min-width:132px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:.86rem;font-weight:700;padding:6px 9px;border-radius:9px;cursor:pointer}',
       '#ce-wrap .ce-rd-nav button.on{background:var(--bg);color:var(--brand-dark,#1D4ED8);box-shadow:0 1px 5px rgba(15,23,42,.12)}',
-      '#ce-wrap .ce-rd-second{display:flex;gap:5px 12px;align-items:center;flex-wrap:wrap;margin:0 0 7px}',
-      '#ce-wrap .ce-rd-second-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}',
+      '#ce-wrap .ce-rd-second{display:flex;gap:12px 44px;align-items:center;flex-wrap:wrap;margin:2px 0 9px}',
+      '#ce-wrap .ce-rd-second-group{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0}',
       '#ce-wrap .ce-rd-second .lab{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--text3)}',
       '#ce-wrap .ce-rd-groups{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:7px 0;height:auto;min-height:0}',
       '#ce-wrap .ce-rd-groups-h{padding:7px 11px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}',
@@ -4020,6 +4020,8 @@ window.__ceInternals = {
       '#ce-wrap .ce-rd-form-grid>div{min-width:0!important}',
       '#ce-wrap .ce-rd-form .flabel{display:block;margin-bottom:4px}',
       '#ce-wrap .ce-rd-form .finput,#ce-wrap .ce-rd-form .fselect{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}',
+      '#ce-wrap .ce-rd-form select.fselect{position:relative;z-index:2;pointer-events:auto!important;cursor:pointer;appearance:auto;-webkit-appearance:menulist}',
+      '#ce-wrap .ce-rd-form #ce-f-ambito,#ce-wrap .ce-rd-form #ce-f-catspesa,#ce-wrap .ce-rd-form #ce-f-ricorrenza{pointer-events:auto!important;cursor:pointer}',
       '#ce-wrap .ce-rd-form #ce-f-chi{padding-right:34px}',
       '#ce-wrap{left:0!important;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:hidden}',
       '#ce-wrap .ce-rd-scroll{padding:8px!important;overflow-x:hidden!important}',
@@ -4052,7 +4054,7 @@ window.__ceInternals = {
       '#ce-wrap table.ce-reg td.saldo.neg span{color:#B91C1C;background:rgba(220,38,38,.11)}',
       '#ce-wrap table.ce-reg tfoot td{padding:9px 10px;background:var(--bg2)}',
       '@media(max-width:760px){#ce-wrap .ce-rd-controls{align-items:center}#ce-wrap .ce-rd-mostra{flex:0 0 auto}#ce-wrap .ce-rd-anno-sel{flex:0 0 auto}#ce-wrap table.ce-reg{min-width:620px;font-size:.84rem}#ce-wrap table.ce-reg td.desc{min-width:180px}#ce-wrap .ce-reg-scroll{max-height:68vh}}',
-      '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ce-wrap .ce-rd-card{padding:8px 9px}#ce-wrap .ce-rd-card .val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.08rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 calc(50% - 6px)}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}#ce-wrap .ce-rd-second{align-items:flex-start}#ce-wrap .ce-rd-second-group{flex:1 1 100%;align-items:center}#ce-wrap .ce-rd-second .lab{flex:0 0 104px;text-align:left}#ce-wrap .ce-rd-second .ce-rd-seg{flex:1;min-width:0}#ce-wrap .ce-rd-second .ce-rd-seg button{flex:1;padding-left:8px;padding-right:8px}#ce-wrap .ce-rd-group-h{align-items:flex-start}#ce-wrap .ce-rd-form .fselect{font-size:.92rem}}'
+      '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ce-wrap .ce-rd-card{padding:8px 9px}#ce-wrap .ce-rd-card .val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.08rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 calc(50% - 6px)}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}#ce-wrap .ce-rd-second{align-items:flex-start;gap:14px 20px}#ce-wrap .ce-rd-second-group{flex:1 1 100%;align-items:center}#ce-wrap .ce-rd-second .lab{flex:0 0 104px;text-align:left}#ce-wrap .ce-rd-second .ce-rd-seg{flex:1;min-width:0}#ce-wrap .ce-rd-second .ce-rd-seg button{flex:1;padding-left:8px;padding-right:8px}#ce-wrap .ce-rd-group-h{align-items:flex-start}#ce-wrap .ce-rd-form .fselect{font-size:.92rem}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -4154,7 +4156,7 @@ window.__ceInternals = {
       n:registroRows.length};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata;}); }catch(e){}
-    var sig=['v249',anno,doc,vista,vistaBilancio,prosp,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
+    var sig=['v250',anno,doc,vista,vistaBilancio,prosp,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
       registroRows.map(function(r){return [r.data,r.descrizione,r.categoria,r.entrata,r.uscita,r.saldo].join(':');}).join(','),
       voci.map(function(v){return [v.id,v.etichetta,v.importo,v.sezione,v.data,v.natura,v.ambito,v.categoriaSpesa,v.ricorrenza,v.costoFissoId].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
@@ -4270,7 +4272,7 @@ window.__ceInternals = {
     corpo.classList.toggle('ce-registro-on',vistaBilancio==='registro');
     if(registroFocusQ){ registroFocusQ=false; var qEl=document.getElementById('ce-reg-q');
       if(qEl){ qEl.focus(); try{qEl.setSelectionRange(qEl.value.length,qEl.value.length);}catch(e){} } }
-    console.info(LOG,'bilancio v249 unico: Effettivo/Provvisorio/Registro/Confronto',doc,vistaBilancio);
+    console.info(LOG,'bilancio v250 unico: Effettivo/Provvisorio/Registro/Confronto',doc,vistaBilancio);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */
@@ -4309,9 +4311,24 @@ window.__ceInternals = {
       grid.appendChild(chiWrap);
     }
     var existingExtra=['ce-f-ambito','ce-f-catspesa','ce-f-ricorrenza'].map(function(id){return document.getElementById(id);}).filter(Boolean);
+    existingExtra.forEach(function(el){
+      /* v250: tendine sempre attive e cliccabili, desktop e mobile. */
+      el.disabled=false; el.removeAttribute('disabled');
+      el.style.pointerEvents='auto'; el.style.cursor='pointer';
+      var lab=el.parentNode&&el.parentNode.querySelector('label');
+      if(lab) lab.htmlFor=el.id;
+    });
     if(existingExtra.length){
       var saveExisting=Array.prototype.slice.call(grid.querySelectorAll('button')).filter(function(b){return /Salva/.test(b.textContent||'');})[0];
-      existingExtra.forEach(function(el){ var wrapEl=el.parentNode; if(saveExisting&&wrapEl) grid.insertBefore(wrapEl,saveExisting); });
+      var wraps=existingExtra.map(function(el){return el.parentNode;}).filter(Boolean);
+      /* v250: NON reinserire i campi se sono già in fila prima di Salva.
+         apply() gira a ogni click: spostare il <select> nel DOM chiude
+         subito la tendina nativa appena aperta (Ambito/Categoria spesa
+         sembravano non aprirsi). Spostamento solo se serve davvero. */
+      var giaInFila=!!saveExisting&&wraps.length===existingExtra.length&&wraps.every(function(w,i){
+        return w.parentNode===grid&&(w.nextElementSibling===(wraps[i+1]||saveExisting));
+      });
+      if(saveExisting&&!giaInFila) wraps.forEach(function(wrapEl){ grid.insertBefore(wrapEl,saveExisting); });
     }
     if(!document.getElementById('ce-f-ambito')){
       var box=document.createElement('div'); box.id='ce-f-extra'; box.style.display='contents';
