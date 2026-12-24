@@ -6447,8 +6447,11 @@ window.__ceInternals = {
   console.info(LOG,'landing valutazione collegata a Lead Web/Centrale');
 })();
 
-/* ═══ v236: sblocco impronta/volto con passkey WebAuthn ═══
-   Registrazione in Backup/Sicurezza, pulsante sul login e overlay di blocco.
+/* ═══ v236/v243: sblocco impronta/volto con passkey WebAuthn ═══
+   Registrazione in Backup/Sicurezza, pulsante sul login e overlay di blocco
+   SOLO sul dispositivo mobile registrato con autenticatore piattaforma.
+   Su PC/desktop niente overlay né richiesta biometrica: accesso normale con
+   password, anche se in quel browser esiste una vecchia registrazione locale.
    La passkey sblocca solo una sessione Firebase già attiva: se è scaduta o
    revocata resta obbligatoria la password. Nessuna sezione protetta toccata. */
 (function(){
@@ -6462,6 +6465,25 @@ window.__ceInternals = {
     try{var m=JSON.parse(localStorage.getItem('v236_passkey')||'null');return m&&m.credentialId?m:null;}catch(e){return null;}
   }
   function saveMarker(m){try{if(m)localStorage.setItem('v236_passkey',JSON.stringify(m));else localStorage.removeItem('v236_passkey');}catch(e){}}
+  function isMobileDevice(){
+    try{
+      if(navigator.userAgentData&&typeof navigator.userAgentData.mobile==='boolean')return navigator.userAgentData.mobile;
+      var ua=navigator.userAgent||'';
+      if(/Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua))return true;
+      /* iPad recenti si presentano come Mac: touch multiplo li distingue da un PC */
+      if(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)return true;
+    }catch(e){}
+    return false;
+  }
+  /* Overlay solo su mobile registrato E con autenticatore piattaforma verificato.
+     Su desktop torna sempre false: niente blocco biometrico su PC. */
+  function canBiometricLock(){return isMobileDevice()&&state.support===true&&!!marker();}
+  function hideLockIfDesktop(){
+    if(isMobileDevice())return;
+    var el=$('v236-lock');if(el)el.style.display='none';
+    if(state.locked)state.locked=false;
+    var lb=$('v236-login-btn');if(lb)lb.remove();
+  }
   function timeoutMinutes(){var m=marker();return m&&m.timeoutMinutes!=null?Number(m.timeoutMinutes):15;}
   function workerDefault(){
     try{var saved=localStorage.getItem('v233_otp_worker');if(saved)return saved.replace(/\/+$/,'');}catch(e){}
@@ -6512,7 +6534,7 @@ window.__ceInternals = {
       +'#v236-lock{position:fixed;inset:0;z-index:10002;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(8,20,38,.97);color:#fff;text-align:center}'
       +'#v236-lock .box{max-width:420px;width:100%}.v236-lock-icon{font-size:3rem;line-height:1}#v236-lock h2{margin:12px 0 6px}#v236-lock p{color:rgba(255,255,255,.78);line-height:1.45}'
       +'#v236-lock button{width:100%;min-height:48px;margin-top:10px;border-radius:11px;border:0;font:inherit;font-weight:850;cursor:pointer}'
-      +'#v236-unlock-btn{background:#C9A84C;color:#0D1B2A}#v236-password-btn{background:rgba(255,255,255,.13);color:#fff;border:1px solid rgba(255,255,255,.3)!important}'
+      +'#v236-unlock-btn{background:#C9A84C;color:#0D1B2A}#v236-password-btn{display:block!important;visibility:visible!important;opacity:1!important;background:rgba(255,255,255,.13);color:#fff;border:1px solid rgba(255,255,255,.3)!important}'
       +'#v236-lock .msg{min-height:24px;margin-top:10px;color:#FCD34D;font-weight:700}'
       +'@media(max-width:640px){.v236-tools>*{flex:1 1 100%}}';
     document.head.appendChild(st);
@@ -6536,7 +6558,7 @@ window.__ceInternals = {
     try{return Number(sessionStorage.getItem('v236_last_activity')||0)||Date.now();}catch(e){return Date.now();}
   }
   function lock(reason){
-    if(!marker()||!firebaseUser()||loginVisible())return;
+    if(!canBiometricLock()||!firebaseUser()||loginVisible()){hideLockIfDesktop();return;}
     var el=ensureLock();el.style.display='flex';state.locked=true;setLockMsg(reason||'');
     var b=$('v236-unlock-btn');if(b)setTimeout(function(){b.focus();},50);
   }
@@ -6546,7 +6568,7 @@ window.__ceInternals = {
   function renderLoginButton(){
     var btn=$('login-btn');if(!btn)return;
     var old=$('v236-login-btn'),m=marker();
-    if(!m){if(old)old.remove();return;}
+    if(!canBiometricLock()){if(old)old.remove();return;}
     if(!old){
       old=document.createElement('button');old.id='v236-login-btn';old.type='button';
       old.textContent='Sblocca con impronta o volto';
@@ -6566,26 +6588,29 @@ window.__ceInternals = {
     }).join('');
   }
   function render(){
-    style();ensureLock();renderLoginButton();
+    style();hideLockIfDesktop();if(isMobileDevice())ensureLock();renderLoginButton();
     document.querySelectorAll('#sec-dashboard .v236,#sec-immobili .v236,#sec-clienti .v236,#sec-scheda-immobile .v236,#sec-scheda-cliente .v236')
       .forEach(function(el){el.remove();});
     var sec=$('sec-backup');if(!sec)return;
     var m=marker(),user=firebaseUser();
-    var sig=JSON.stringify([m,state.devices,state.msg,state.busy,state.support,!!user,timeoutMinutes()]);
+    var mobile=isMobileDevice();
+    var sig=JSON.stringify([m,state.devices,state.msg,state.busy,state.support,!!user,timeoutMinutes(),mobile]);
     if(sig===state.lastRenderSig&&$('v236-passkey-panel'))return;state.lastRenderSig=sig;
-    var html='<h3>Sblocco con impronta o volto</h3><div class="sub">Passkey WebAuthn verificata dal Worker. Sblocca la sessione Firebase già attiva; '
+    var html='<h3>Sblocco con impronta o volto</h3><div class="sub">Passkey WebAuthn verificata dal Worker, attiva solo sul telefono registrato. '
+      +'Su PC niente sblocco biometrico: accesso normale con password. Sblocca la sessione Firebase già attiva; '
       +'se la sessione scade o viene revocata, la password resta obbligatoria.</div>'
       +'<div class="v236-tools"><input id="v236-label" class="grow" maxlength="80" placeholder="Nome dispositivo (es. Telefono Vincenzo)" value="'+esc(m&&m.label||'Telefono Vincenzo')+'" aria-label="Nome dispositivo">'
       +'<select id="v236-timeout" aria-label="Timeout blocco automatico" onchange="__v236Timeout(this.value)">'
       +[[5,'Blocca dopo 5 minuti'],[15,'Blocca dopo 15 minuti'],[30,'Blocca dopo 30 minuti'],[60,'Blocca dopo 1 ora'],[0,'Nessun blocco per inattività']]
         .map(function(o){return '<option value="'+o[0]+'"'+(timeoutMinutes()===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')
       +'</select>'
-      +'<button class="btn btn-primary btn-sm" '+(state.busy||!user?'disabled':'')+' onclick="__v236Register()">'+(m?'Registra di nuovo questo dispositivo':'Attiva impronta / volto')+'</button>'
-      +(m?'<button class="btn btn-outline btn-sm" '+(state.busy?'disabled':'')+' onclick="__v236Unlock()">Prova sblocco</button>'
-        +'<button class="btn btn-outline btn-sm" onclick="__v236LockNow()">Blocca ora</button>'
-        +'<button class="btn btn-outline btn-sm" onclick="__v236DisableLocal()">Disattiva su questo telefono</button>':'')
+      +'<button class="btn btn-primary btn-sm" '+(state.busy||!user||!mobile?'disabled title="Attivazione solo dal telefono"':'')+' onclick="__v236Register()">'+(mobile?(m?'Registra di nuovo questo dispositivo':'Attiva impronta / volto'):'Attiva dal telefono')+'</button>'
+      +(m&&mobile?'<button class="btn btn-outline btn-sm" '+(state.busy?'disabled':'')+' onclick="__v236Unlock()">Prova sblocco</button>'
+        +'<button class="btn btn-outline btn-sm" onclick="__v236LockNow()">Blocca ora</button>':'')
+      +(m?'<button class="btn btn-outline btn-sm" onclick="__v236DisableLocal()">Disattiva su questo dispositivo</button>':'')
       +'<button class="btn btn-outline btn-sm" '+(state.busy||!user?'disabled':'')+' onclick="__v236List()">Aggiorna dispositivi</button></div>'
-      +'<div class="msg">'+(m?'<span class="ok">Attivo su questo dispositivo</span>':'<span class="warn">Non ancora attivo su questo dispositivo</span>')
+      +'<div class="msg">'+(!mobile?'<span class="ok">Su PC: accesso con password, nessuno sblocco biometrico</span>'
+        :(m?'<span class="ok">Attivo su questo dispositivo</span>':'<span class="warn">Non ancora attivo su questo dispositivo</span>'))
       +(state.support===false?' · <span class="warn">biometria WebAuthn non rilevata</span>':'')
       +(!user?' · <span class="warn">accedi con password per attivarlo</span>':'')+'</div>'
       +deviceHtml()
@@ -6601,6 +6626,7 @@ window.__ceInternals = {
   };
   window.__v236Register=async function(){
     if(state.busy)return;
+    if(!isMobileDevice()){state.msg='Su PC niente impronta/volto: attiva lo sblocco dal telefono. Qui accedi con la password.';state.lastRenderSig='';render();return;}
     if(!await checkSupport()){state.msg='Impronta/volto WebAuthn non disponibile in questo browser. Usa Chrome/Safari aggiornato sul telefono.';render();return;}
     var user=firebaseUser();if(!user){state.msg='Accedi prima con la password.';render();return;}
     state.busy=true;state.msg='Conferma con impronta, volto o PIN…';render();
@@ -6622,7 +6648,7 @@ window.__ceInternals = {
         clientDataJSON:bytesToB64url(cred.response.clientDataJSON),
         attestationObject:bytesToB64url(cred.response.attestationObject)});
       saveMarker({credentialId:verified.credential.id,uid:user.uid,email:user.email||'',label:label,
-        timeoutMinutes:timeout,enabledAt:new Date().toISOString()});
+        deviceType:'mobile',timeoutMinutes:timeout,enabledAt:new Date().toISOString()});
       state.initialChecked=true;touch();
       state.msg='Fatto: impronta/volto attivo su questo dispositivo. Alla riapertura o dopo il timeout potrai sbloccare senza password, finché la sessione resta valida.';
       await window.__v236List(true);
@@ -6631,6 +6657,7 @@ window.__ceInternals = {
   };
   window.__v236Unlock=async function(fromLogin){
     if(state.busy)return;
+    if(!isMobileDevice()){hideLockIfDesktop();window.__v236PasswordFallback();return;}
     var m=marker();if(!m){toast('Passkey non attiva su questo dispositivo');return;}
     var user=firebaseUser();
     if(!user){
@@ -6692,7 +6719,7 @@ window.__ceInternals = {
     if(!window.confirm('Disattivare impronta/volto solo su questo telefono? La passkey resterà revocabile dall’elenco dispositivi.'))return;
     saveMarker(null);unlockUi();state.msg='Sblocco biometrico disattivato su questo telefono.';state.lastRenderSig='';render();
   };
-  window.__v236LockNow=function(){touch();lock('Blocco manuale attivo.');};
+  window.__v236LockNow=function(){if(!canBiometricLock()){hideLockIfDesktop();return;}touch();lock('Blocco manuale attivo.');};
   ['pointerdown','keydown','touchstart'].forEach(function(ev){
     document.addEventListener(ev,function(e){
       if(e.target&&e.target.closest&&e.target.closest('#v236-lock'))return;
@@ -6704,16 +6731,21 @@ window.__ceInternals = {
     if(document.visibilityState==='hidden'){try{sessionStorage.setItem('v236_hidden_at',String(Date.now()));}catch(e){}return;}
     var hiddenAt=0;try{hiddenAt=Number(sessionStorage.getItem('v236_hidden_at')||0);}catch(e){}
     var mins=timeoutMinutes();
-    if(marker()&&firebaseUser()&&!loginVisible()&&mins>0&&hiddenAt&&Date.now()-hiddenAt>mins*60000)lock('Bloccato dopo inattività.');
+    if(canBiometricLock()&&firebaseUser()&&!loginVisible()&&mins>0&&hiddenAt&&Date.now()-hiddenAt>mins*60000)lock('Bloccato dopo inattività.');
     render();
   });
   function tick(){
-    var visible=loginVisible(),user=firebaseUser(),m=marker();
+    hideLockIfDesktop();
+    var visible=loginVisible(),user=firebaseUser(),m=canBiometricLock()?marker():null;
     if(state.prevLoginVisible&&!visible&&user){
       if(Date.now()-state.passwordLoginAt<20000){state.initialChecked=true;touch();}
       else if(m&&!state.initialChecked){state.initialChecked=true;lock('Sessione ripristinata: sblocca con impronta o volto.');}
     }
-    if(!visible&&user&&m&&!state.initialChecked){state.initialChecked=true;lock('Sessione attiva: sblocca con impronta o volto.');}
+    if(!visible&&user&&m&&!state.initialChecked){
+      state.initialChecked=true;
+      if(Date.now()-state.passwordLoginAt<20000)touch();
+      else lock('Sessione attiva: sblocca con impronta o volto.');
+    }
     state.prevLoginVisible=visible;
     var mins=timeoutMinutes();
     if(m&&user&&!visible&&!state.locked&&mins>0&&Date.now()-lastActivity()>mins*60000)lock('Bloccato dopo inattività.');
@@ -6723,7 +6755,7 @@ window.__ceInternals = {
   render();touch();
   var tries=0,iv=setInterval(function(){tick();if(++tries>=80)clearInterval(iv);},1000);
   setInterval(tick,15000);
-  console.info('[v236] Passkey impronta/volto pronta in Backup/Sicurezza e login');
+  console.info('[v243] Passkey impronta/volto solo mobile registrato; su PC accesso con password');
 })();
 
 /* ═══ v237: accesso mobile diretto a impronta/volto ═══
