@@ -3774,8 +3774,8 @@ window.__ceInternals = {
      La shell chiarisce ambito/anno/azioni; il dettaglio contabile esistente
      resta sotto, con testata e comandi storici nelle opzioni avanzate. */
   function ceRdStyle(){
-    if(document.getElementById('ce-redesign-style-v244')) return;
-    var st=document.createElement('style'); st.id='ce-redesign-style-v244';
+    if(document.getElementById('ce-redesign-style-v245')) return;
+    var st=document.createElement('style'); st.id='ce-redesign-style-v245';
     st.textContent=[
       '#ce-wrap .ce-rd{font-family:inherit;color:var(--text);margin:0 0 8px;height:auto;min-height:0}',
       '#ce-wrap .ce-rd-head{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:7px}',
@@ -3786,7 +3786,9 @@ window.__ceInternals = {
       '#ce-wrap .ce-rd-seg button{border:0;background:transparent;color:var(--text2);font:inherit;font-size:.82rem;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer}',
       '#ce-wrap .ce-rd-seg button.on{background:var(--brand);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.14)}',
       '#ce-wrap .ce-rd-seg button.on.personale{background:#7C3AED}',
-      '#ce-wrap .ce-rd-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:7px 0}',
+      '#ce-wrap .ce-rd-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:7px 0}',
+      '#ce-wrap .ce-rd-fondo{font-family:inherit;color:var(--text);margin:8px 0 0;height:auto;min-height:0}',
+      '#ce-wrap .ce-rd-fondo .ce-rd-groups{margin:7px 0}',
       '#ce-wrap .ce-rd-card{background:var(--bg2);border:1px solid var(--border);border-top:3px solid var(--c);border-radius:12px;padding:9px 12px;height:auto;min-height:0;min-width:0}',
       '#ce-wrap .ce-rd-card .et{font-size:.78rem;font-weight:700;color:var(--text2)}',
       '#ce-wrap .ce-rd-card .val{font-size:1.3rem;font-weight:800;letter-spacing:-.4px;margin:1px 0;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -3828,7 +3830,7 @@ window.__ceInternals = {
       '#ce-wrap{left:0!important;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:hidden}',
       '#ce-wrap .ce-rd-scroll{padding:8px!important;overflow-x:hidden!important}',
       '#ce-wrap .ce-rd,#ce-wrap .ce-doc{max-width:100%;box-sizing:border-box;overflow-x:hidden}',
-      '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:1fr}#ce-wrap .ce-rd-card .val{white-space:normal;overflow:visible;font-size:1.3rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 100%}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}#ce-wrap .ce-rd-second{align-items:flex-start}#ce-wrap .ce-rd-second-group{flex:1 1 100%;align-items:center}#ce-wrap .ce-rd-second .lab{flex:0 0 104px;text-align:left}#ce-wrap .ce-rd-second .ce-rd-seg{flex:1;min-width:0}#ce-wrap .ce-rd-second .ce-rd-seg button{flex:1;padding-left:8px;padding-right:8px}#ce-wrap .ce-rd-group-h{align-items:flex-start}#ce-wrap .ce-rd-form .fselect{font-size:.92rem}}'
+      '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ce-wrap .ce-rd-card{padding:8px 9px}#ce-wrap .ce-rd-card .val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.08rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 calc(50% - 6px)}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}#ce-wrap .ce-rd-second{align-items:flex-start}#ce-wrap .ce-rd-second-group{flex:1 1 100%;align-items:center}#ce-wrap .ce-rd-second .lab{flex:0 0 104px;text-align:left}#ce-wrap .ce-rd-second .ce-rd-seg{flex:1;min-width:0}#ce-wrap .ce-rd-second .ce-rd-seg button{flex:1;padding-left:8px;padding-right:8px}#ce-wrap .ce-rd-group-h{align-items:flex-start}#ce-wrap .ce-rd-form .fselect{font-size:.92rem}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -3865,6 +3867,18 @@ window.__ceInternals = {
       if(el.querySelector&&el.querySelector('.ce-ling')&&/Conto economico/.test(txt)&&/Costi fissi/.test(txt)&&!adv.contains(el)) adv.appendChild(el);
     });
   }
+  function ceRdFondo(corpo,sig,html){
+    if(!corpo) return;
+    var fondo=document.getElementById('ce-bilancio-fondo-v245');
+    if(!fondo){ fondo=document.createElement('div'); fondo.id='ce-bilancio-fondo-v245'; fondo.className='ce-rd ce-rd-fondo'; }
+    if(fondo.dataset.sig!==sig){ fondo.innerHTML=html; fondo.dataset.sig=sig; }
+    /* Ricerca/filtri v231 e voci manuali restano sotto il dettaglio;
+       Ultimi movimenti è l'ultimo blocco del Bilancio. */
+    var cerca=document.getElementById('v231-bilancio');
+    if(cerca&&corpo.contains(cerca)&&cerca.nextSibling!==fondo) corpo.insertBefore(cerca,fondo.parentNode===corpo?fondo:null);
+    if(corpo.lastChild!==fondo) corpo.appendChild(fondo);
+    if(cerca&&corpo.contains(cerca)&&cerca.nextSibling!==fondo) corpo.insertBefore(cerca,fondo);
+  }
   function bilancioPanel(){
     var corpo=document.getElementById('ce-corpo');
     if(!corpo){
@@ -3881,11 +3895,16 @@ window.__ceInternals = {
       uscite:_ceArr(t.agenzia.uscite+t.personale.uscite), n:t.agenzia.n+t.personale.n};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
-    var sig=['v244',anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
-      voci.map(function(v){return [v.id,v.importo,v.sezione,v.data,v.ambito,v.categoriaSpesa,v.ricorrenza].join(':');}).join(','),
+    var sig=['v245',anno,doc,vista,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,
+      voci.map(function(v){return [v.id,v.etichetta,v.importo,v.sezione,v.data,v.natura,v.ambito,v.categoriaSpesa,v.ricorrenza,v.costoFissoId].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
     var old=document.getElementById('ce-separato');
-    if(old&&old.classList.contains('ce-rd')&&old.dataset.sig===sig&&corpo.contains(old)){ ceRdDecorateOriginal(corpo,old); return; }
+    var fondoOld=document.getElementById('ce-bilancio-fondo-v245');
+    var cercaOld=document.getElementById('v231-bilancio');
+    if(old&&old.classList.contains('ce-rd')&&old.dataset.sig===sig&&corpo.contains(old)
+      &&fondoOld&&corpo.lastChild===fondoOld&&(!cercaOld||cercaOld.nextSibling===fondoOld)){
+      ceRdDecorateOriginal(corpo,old); return;
+    }
     if(old) old.remove();
     var ambitoNome=ambitoFiltro==='agenzia'?'Agenzia':ambitoFiltro==='personale'?'Personale':'Agenzia + Personale';
     var anni=[]; for(var a=anno-3;a<=anno+1;a++) anni.push(a);
@@ -3896,7 +3915,7 @@ window.__ceInternals = {
       .map(function(x){return '<button type="button" class="'+(doc===x[0]?'on':'')+'" onclick="__ceRdVai(\''+x[0]+'\')">'+x[1]+'</button>';}).join('');
     var card=function(et,val,col,sot){
       return '<div class="ce-rd-card" style="--c:'+col+'"><div class="et">'+et+'</div>'
-        +'<div class="val" style="color:'+(et==='Saldo'?(val>=0?'#15803D':'#B91C1C'):'var(--text)')+'">€ '+_ceE(val)+'</div>'
+        +'<div class="val" style="color:'+(et==='Saldo'?(val>=0?'#15803D':'#B91C1C'):'var(--text)')+'">'+_ceE(val)+'</div>'
         +'<div class="sot">'+sot+'</div></div>';
     };
     var gruppi={};
@@ -3907,10 +3926,10 @@ window.__ceInternals = {
     });
     var gruppiHtml=Object.keys(gruppi).sort(function(a,b){return gruppi[a].nome.localeCompare(gruppi[b].nome,'it');}).map(function(k){
       var g=gruppi[k];
-      return '<div class="ce-rd-group"><div class="ce-rd-group-h"><span>'+esc(g.nome)+'</span><span>€ '+_ceE(g.tot)+'</span></div>'
+      return '<div class="ce-rd-group"><div class="ce-rd-group-h"><span>'+esc(g.nome)+'</span><span>'+_ceE(g.tot)+'</span></div>'
         +g.voci.map(function(v){
           var amb=ambitoVoce(v);
-          return '<div class="ce-rd-row"><span class="main"><b>'+esc(v.etichetta||'(senza nome)')+'</b> · € '+_ceE(Math.abs(_ceN(v.importo)))
+          return '<div class="ce-rd-row"><span class="main"><b>'+esc(v.etichetta||'(senza nome)')+'</b> · '+_ceE(Math.abs(_ceN(v.importo)))
             +'<span class="meta">'+(v.data?esc(String(v.data).slice(0,10))+' · ':'')+(v.natura==='previsto'?'Prevista':'Già registrata')
             +(v.categoriaSpesa?' · '+esc(v.categoriaSpesa):'')+(v.ricorrenza?' · '+esc(v.ricorrenza):'')+'</span></span>'
             +'<span class="ce-rd-badge">'+(amb==='agenzia'?'Agenzia':'Personale')+'</span>'
@@ -3920,12 +3939,31 @@ window.__ceInternals = {
             +'<button class="btn btn-outline btn-sm" style="color:#B91C1C" onclick="_ceEliminaVoce(\''+esc(v.id)+'\')">Elimina</button></div>';
         }).join('')+'</div>';
     }).join('');
+    var sezioniLato={}; try{ _ceSezioni().forEach(function(x){sezioniLato[x.id]=x.lato;}); }catch(e){}
+    var ultimiHtml=voci.slice().sort(function(a,b){
+      return String(b.data||'').localeCompare(String(a.data||''))
+        || ((b._modificata||0)-(a._modificata||0));
+    }).slice(0,8).map(function(v){
+      var entrata=sezioniLato[v.sezione]==='entrate';
+      var amb=ambitoVoce(v);
+      return '<div class="ce-rd-row"><span class="main"><b>'+esc(v.etichetta||'(senza nome)')+'</b> · '
+        +(entrata?'+':'−')+''+_ceE(Math.abs(_ceN(v.importo)))
+        +'<span class="meta">'+(v.data?esc(String(v.data).slice(0,10))+' · ':'')+esc(_ceNomeSez(v.sezione||'struttura'))
+        +' · '+(v.natura==='previsto'?'Prevista':'Già registrata')+'</span></span>'
+        +'<span class="ce-rd-badge">'+(amb==='agenzia'?'Agenzia':'Personale')+'</span>'
+        +'<button class="btn btn-outline btn-sm" onclick="_ceModificaVoce(\''+esc(v.id)+'\')">Modifica</button></div>';
+    }).join('');
+    var fondoHtml=((doc==='economico'||doc==='cassa')
+        ? '<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Voci inserite a mano</b><span>'+ambitoNome+' · raggruppate per categoria</span></div>'
+          +(gruppiHtml||'<div class="ce-rd-empty">Nessuna voce manuale in questo ambito per il '+anno+'.</div>')+'</div>'
+        : '')
+      +'<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Ultimi movimenti</b><span>'+ambitoNome+' · '+anno+'</span></div>'
+      +(ultimiHtml||'<div class="ce-rd-empty">Nessun movimento manuale in questo ambito per il '+anno+'.</div>')+'</div>';
     var div=document.createElement('div');
     div.id='ce-separato'; div.className='ce-rd'; div.dataset.sig=sig;
     div.innerHTML=''
       +'<div class="ce-rd-head"><div><div class="ce-rd-title">Bilancio</div>'
-      +'<div class="ce-rd-sub">Prima scegli&nbsp;<b>di chi sono i soldi</b>, poi guarda entrate, uscite e saldo. '
-      +'Le card Agenzia seguono anno, Agente/Titolare ed Effettivo/Provvisorio del dettaglio, provvigioni incluse; Personale raccoglie voci e costi fissi personali.</div></div>'
++'</div>'
       +'<div class="ce-rd-controls"><div class="ce-rd-seg" aria-label="Ambito bilancio">'
       +seg('tutti','Tutti')+seg('agenzia','Agenzia')+seg('personale','Personale','personale')+'</div>'
       +'<select class="fselect" title="Anno" style="width:auto;padding:8px 30px 8px 12px;font-weight:700" onchange="_ceCambiaAnno(this.value)">'
@@ -3933,7 +3971,6 @@ window.__ceInternals = {
       +'<div class="ce-rd-cards">'
       +card('Entrate',sel.entrate,'#16A34A',ambitoNome+' · '+anno)
       +card('Uscite',sel.uscite,'#DC2626',ambitoNome+' · '+anno)
-      +card('Saldo',_ceArr(sel.entrate-sel.uscite),'#2563EB',sel.n+' provvigioni/voci/costi considerati')
       +'</div>'
       +'<div class="ce-rd-actions">'
       +'<button class="btn btn-primary" onclick="__ceRdApriVoce(\'entrate\')">+ Aggiungi entrata</button>'
@@ -3949,14 +3986,11 @@ window.__ceInternals = {
         +[['effettivo','Effettivo'],['provvisorio','Provvisorio'],['confronto','Confronto']].map(function(x){
           return '<button type="button" class="'+(vista===x[0]?'on':'')+'" onclick="_ceVaiVista(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>':'')
       +'</div>'
-      +((doc==='economico'||doc==='cassa')
-        ? '<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Voci inserite a mano</b><span>'+ambitoNome+' · raggruppate per categoria</span></div>'
-          +(gruppiHtml||'<div class="ce-rd-empty">Nessuna voce manuale in questo ambito per il '+anno+'.</div>')+'</div>'
-        : '')
       +'<details class="ce-rd-advanced"><summary>Dettagli e opzioni avanzate</summary><div class="ce-rd-advanced-body"></div></details>';
     corpo.insertBefore(div,corpo.firstChild);
     ceRdDecorateOriginal(corpo,div);
-    console.info(LOG,'bilancio pre-v241 ripristinato v244 inserito',doc,ambitoFiltro);
+    ceRdFondo(corpo,sig,fondoHtml);
+    console.info(LOG,'bilancio v245: Entrate/Uscite in alto, Ultimi movimenti in fondo',doc,ambitoFiltro);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */
