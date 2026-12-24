@@ -265,6 +265,26 @@ export class OtpVisitaStore {
     if(body.op==='put'){
       await this.ctx.storage.put('req:'+body.record.id,body.record); return Response.json({ok:true});
     }
+    /* v236 WebAuthn: chiavi interne namespaced, mai esposte direttamente */
+    if(String(body.op||'').startsWith('wa-')){
+      const key=String(body.key||''), prefix=String(body.prefix||'');
+      const validKey=/^wa-(chal|cred):[A-Za-z0-9_-]{12,128}$/.test(key);
+      if(body.op==='wa-get'&&validKey){
+        const value=await this.ctx.storage.get(key);
+        return Response.json({ok:!!value,value:value||null},{status:value?200:404});
+      }
+      if(body.op==='wa-put'&&validKey){
+        await this.ctx.storage.put(key,body.value); return Response.json({ok:true});
+      }
+      if(body.op==='wa-delete'&&validKey){
+        await this.ctx.storage.delete(key); return Response.json({ok:true});
+      }
+      if(body.op==='wa-list'&&prefix==='wa-cred:'){
+        const map=await this.ctx.storage.list({prefix});
+        return Response.json({ok:true,entries:[...map.entries()].map(([k,value])=>({key:k,value}))});
+      }
+      return Response.json({ok:false,error:'Chiave WebAuthn non valida'},{status:400});
+    }
     return Response.json({ok:false},{status:400});
   }
 }
@@ -399,6 +419,285 @@ async function handleOtpVisita(request,env,body){
   return otpJson(request,{ok:false,error:'Azione OTP non riconosciuta'},400);
 }
 
+
+/* ══════════════════════════════════════════════════════════════════
+   SBLOCCO IMPRONTA/VOLTO — WebAuthn passkey (v236)
+   - Registrazione e verifica firma SOLO nel Worker; challenge monouso
+     con scadenza, credenziali e contatore nel Durable Object esistente.
+   - Ogni operazione richiede un ID token Firebase valido: la passkey
+     sblocca la sessione già attiva, NON crea una sessione Firebase e
+     NON sostituisce la password se la sessione è scaduta/revocata.
+   - Verifica completa: origin, RP ID hash, challenge, UP+UV, firma
+     ES256/RS256 e signCount anti-clonazione.
+   ══════════════════════════════════════════════════════════════════ */
+function waError(message,status=400){ return Object.assign(new Error(message),{status}); }
+function b64urlDecode(value){
+  const s=String(value||'').replace(/-/g,'+').replace(/_/g,'/');
+  if(!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw waError('Dato WebAuthn non valido');
+  const padded=s.padEnd(Math.ceil(s.length/4)*4,'=');
+  let bin; try{ bin=atob(padded); }catch(e){ throw waError('Dato WebAuthn non valido'); }
+  return Uint8Array.from(bin,c=>c.charCodeAt(0));
+}
+function bytesEqual(a,b){
+  if(!a||!b||a.length!==b.length) return false;
+  let d=0; for(let i=0;i<a.length;i++) d|=a[i]^b[i]; return d===0;
+}
+function concatBytes(parts){
+  const len=parts.reduce((n,p)=>n+p.length,0), out=new Uint8Array(len); let off=0;
+  for(const p of parts){ out.set(p,off); off+=p.length; } return out;
+}
+async function sha256Bytes(data){
+  if(typeof data==='string') data=enc.encode(data);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+}
+/* Parser CBOR minimo e stretto per attestationObject e chiave COSE.
+   Supporta interi, byte/text string, array, map, bool/null e lunghezze
+   indefinite; rifiuta tag/float e dati extra nei contesti che lo richiedono. */
+function cborDecode(bytes,offset=0){
+  let pos=offset;
+  function need(n){ if(pos+n>bytes.length) throw waError('CBOR WebAuthn troncato'); }
+  function readUint(ai){
+    if(ai<24) return ai;
+    const sizes={24:1,25:2,26:4,27:8}; const n=sizes[ai];
+    if(!n) throw waError('CBOR WebAuthn non supportato');
+    need(n); let v=0n;
+    for(let i=0;i<n;i++) v=(v<<8n)|BigInt(bytes[pos++]);
+    if(v>BigInt(Number.MAX_SAFE_INTEGER)) throw waError('CBOR WebAuthn troppo grande');
+    return Number(v);
+  }
+  function decode(){
+    need(1); const first=bytes[pos++], major=first>>5, ai=first&31;
+    if(major===0) return readUint(ai);
+    if(major===1) return -1-readUint(ai);
+    if(major===2||major===3){
+      if(ai===31){
+        const chunks=[]; let total=0;
+        while(true){
+          need(1); if(bytes[pos]===0xff){ pos++; break; }
+          const chunk=decode();
+          if(major===2&&!(chunk instanceof Uint8Array)) throw waError('CBOR bytes non valido');
+          if(major===3&&typeof chunk!=='string') throw waError('CBOR text non valido');
+          chunks.push(chunk); total+=chunk.length;
+          if(total>65536) throw waError('CBOR WebAuthn troppo grande');
+        }
+        return major===2?concatBytes(chunks):chunks.join('');
+      }
+      const len=readUint(ai); if(len>65536) throw waError('CBOR WebAuthn troppo grande'); need(len);
+      const slice=bytes.slice(pos,pos+len); pos+=len;
+      return major===2?slice:new TextDecoder('utf-8',{fatal:true}).decode(slice);
+    }
+    if(major===4){
+      const out=[];
+      if(ai===31){ while(true){ need(1); if(bytes[pos]===0xff){pos++;break;} out.push(decode()); if(out.length>1024)throw waError('CBOR troppo grande'); } }
+      else { const len=readUint(ai); if(len>1024)throw waError('CBOR troppo grande'); for(let i=0;i<len;i++)out.push(decode()); }
+      return out;
+    }
+    if(major===5){
+      const out=new Map();
+      const put=()=>{ const k=decode(); if(typeof k!=='string'&&typeof k!=='number')throw waError('Chiave CBOR non supportata'); out.set(k,decode()); };
+      if(ai===31){ while(true){ need(1); if(bytes[pos]===0xff){pos++;break;} put(); if(out.size>1024)throw waError('CBOR troppo grande'); } }
+      else { const len=readUint(ai); if(len>1024)throw waError('CBOR troppo grande'); for(let i=0;i<len;i++)put(); }
+      return out;
+    }
+    if(major===7){
+      if(ai===20)return false; if(ai===21)return true; if(ai===22)return null;
+      throw waError('CBOR WebAuthn non supportato');
+    }
+    throw waError('CBOR WebAuthn non supportato');
+  }
+  const value=decode(); return {value,next:pos};
+}
+function coseToJwk(cose){
+  if(!(cose instanceof Map)) throw waError('Chiave pubblica passkey non valida');
+  const kty=cose.get(1), alg=cose.get(3);
+  if(kty===2&&alg===-7){
+    if(cose.get(-1)!==1) throw waError('Curva passkey non supportata');
+    const x=cose.get(-2), y=cose.get(-3);
+    if(!(x instanceof Uint8Array)||!(y instanceof Uint8Array)||x.length!==32||y.length!==32)
+      throw waError('Chiave ES256 passkey non valida');
+    return {kty:'EC',crv:'P-256',x:b64url(x),y:b64url(y),ext:true,key_ops:['verify']};
+  }
+  if(kty===3&&alg===-257){
+    const n=cose.get(-1), e=cose.get(-2);
+    if(!(n instanceof Uint8Array)||!(e instanceof Uint8Array)||n.length<256||n.length>512||e.length<3||e.length>8)
+      throw waError('Chiave RS256 passkey non valida');
+    return {kty:'RSA',n:b64url(n),e:b64url(e),ext:true,key_ops:['verify']};
+  }
+  throw waError('Algoritmo passkey non supportato: usa ES256 o RS256');
+}
+function parseAuthData(authData){
+  if(!(authData instanceof Uint8Array)||authData.length<37) throw waError('Authenticator data non valido');
+  const rpIdHash=authData.slice(0,32), flags=authData[32];
+  const signCount=new DataView(authData.buffer,authData.byteOffset+33,4).getUint32(0,false);
+  let pos=37, credentialId=null, publicKeyJwk=null;
+  if(flags&0x40){
+    if(authData.length<55) throw waError('Dati credenziale passkey troncati');
+    pos+=16; /* AAGUID */
+    const idLen=new DataView(authData.buffer,authData.byteOffset+pos,2).getUint16(0,false); pos+=2;
+    if(idLen<16||idLen>1024||pos+idLen>authData.length) throw waError('ID credenziale passkey non valido');
+    credentialId=authData.slice(pos,pos+idLen); pos+=idLen;
+    const decoded=cborDecode(authData,pos); publicKeyJwk=coseToJwk(decoded.value); pos=decoded.next;
+  }
+  return {rpIdHash,flags,up:!!(flags&0x01),uv:!!(flags&0x04),signCount,credentialId,publicKeyJwk,end:pos};
+}
+function parseClientData(clientDataJSON,expectedType,expectedChallenge,expectedOrigin){
+  let data;
+  try{ data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(clientDataJSON)); }
+  catch(e){ throw waError('Client data WebAuthn non valido'); }
+  if(data.type!==expectedType) throw waError('Tipo operazione passkey non valido');
+  if(data.challenge!==expectedChallenge) throw waError('Challenge passkey non valida o già usata',401);
+  if(data.origin!==expectedOrigin) throw waError('Origine passkey non valida',403);
+  if(data.crossOrigin===true) throw waError('Passkey cross-origin non consentita',403);
+  return data;
+}
+function derEcdsaToRaw(sig){
+  if(sig.length<8||sig[0]!==0x30) throw waError('Firma passkey non valida');
+  let pos=2;
+  if(sig[1]&0x80){ const n=sig[1]&0x7f; if(n<1||n>2||pos+n>sig.length)throw waError('Firma passkey non valida'); pos+=n; }
+  function integer(){
+    if(pos+2>sig.length||sig[pos++]!==0x02) throw waError('Firma passkey non valida');
+    const len=sig[pos++]; if(!len||pos+len>sig.length)throw waError('Firma passkey non valida');
+    let v=sig.slice(pos,pos+len); pos+=len;
+    while(v.length>32&&v[0]===0)v=v.slice(1);
+    if(v.length>32)throw waError('Firma passkey non valida');
+    const out=new Uint8Array(32); out.set(v,32-v.length); return out;
+  }
+  const r=integer(), s=integer();
+  if(pos!==sig.length)throw waError('Firma passkey non valida');
+  return concatBytes([r,s]);
+}
+async function verifyPasskeySignature(jwk,signature,signedData){
+  let key, algorithm, sig=signature;
+  if(jwk.kty==='EC'){
+    key=await crypto.subtle.importKey('jwk',jwk,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+    algorithm={name:'ECDSA',hash:'SHA-256'}; sig=derEcdsaToRaw(signature);
+  }else if(jwk.kty==='RSA'){
+    key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+    algorithm={name:'RSASSA-PKCS1-v1_5'};
+  }else throw waError('Chiave passkey non supportata');
+  return crypto.subtle.verify(algorithm,key,sig,signedData);
+}
+function waOriginRp(request){
+  const origin=request.headers.get('Origin')||'';
+  if(!OTP_ALLOWED_ORIGINS.includes(origin)) throw waError('Origine non consentita per la passkey',403);
+  return {origin,rpId:new URL(origin).hostname};
+}
+async function waStore(env,body){
+  if(!env.OTP_VISITE) throw new Error('Binding Durable Object OTP_VISITE non configurato nel Worker');
+  const stub=env.OTP_VISITE.get(env.OTP_VISITE.idFromName('otp-visite-v1'));
+  const resp=await stub.fetch('https://otp.internal/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return {status:resp.status,data:await resp.json().catch(()=>({}))};
+}
+async function waGet(env,key){ const r=await waStore(env,{op:'wa-get',key}); return r.data.value||null; }
+async function waPut(env,key,value){ await waStore(env,{op:'wa-put',key,value}); }
+async function waDelete(env,key){ await waStore(env,{op:'wa-delete',key}); }
+async function waList(env,prefix){ const r=await waStore(env,{op:'wa-list',prefix}); return r.data.entries||[]; }
+function publicCredential(rec,currentId){
+  return {id:rec.id,label:rec.label||'Dispositivo',createdAt:rec.createdAt,lastUsedAt:rec.lastUsedAt||null,
+    transports:rec.transports||[],current:!!currentId&&rec.id===currentId};
+}
+async function waCredentialsForUser(env,uid){
+  const entries=await waList(env,'wa-cred:');
+  return entries.map(e=>e.value).filter(r=>r&&r.uid===uid);
+}
+async function waChallenge(env,user,type,origin,rpId,credentialId){
+  const challenge=randomToken(32), id=randomToken(18), now=Date.now();
+  await waPut(env,'wa-chal:'+id,{id,uid:user.sub,email:user.email||'',type,challenge,origin,rpId,
+    credentialId:credentialId||'',createdAt:new Date(now).toISOString(),expiresAt:new Date(now+5*60000).toISOString()});
+  return {challengeId:id,challenge,expiresAt:new Date(now+5*60000).toISOString()};
+}
+async function waConsumeChallenge(env,id,user,type,origin,rpId){
+  if(!/^[A-Za-z0-9_-]{12,64}$/.test(String(id||''))) throw waError('Challenge passkey mancante',401);
+  const key='wa-chal:'+id, rec=await waGet(env,key);
+  await waDelete(env,key); /* monouso anche se la verifica fallisce */
+  if(!rec||rec.uid!==user.sub||rec.type!==type||rec.origin!==origin||rec.rpId!==rpId)
+    throw waError('Challenge passkey non valida',401);
+  if(new Date(rec.expiresAt).getTime()<Date.now()) throw waError('Challenge passkey scaduta: riprova',410);
+  return rec;
+}
+async function handleWebAuthn(request,env,body){
+  const {origin,rpId}=waOriginRp(request);
+  const action=String(body.action||'');
+  const user=await verifyFirebaseToken(request);
+  if(action==='register-options'){
+    const existing=await waCredentialsForUser(env,user.sub);
+    const ch=await waChallenge(env,user,'create',origin,rpId,'');
+    return otpJson(request,{ok:true,...ch,rp:{id:rpId,name:'Le case dalla A allo Z.io — Gestionale'},
+      user:{id:b64urlText(user.sub),name:user.email||user.sub,displayName:cleanText(body.displayName,120)||user.email||'Vincenzo Carnicelli'},
+      excludeCredentials:existing.map(r=>({id:r.id,type:'public-key',transports:r.transports||[]}))});
+  }
+  if(action==='register-verify'){
+    const ch=await waConsumeChallenge(env,body.challengeId,user,'create',origin,rpId);
+    const clientDataJSON=b64urlDecode(body.clientDataJSON);
+    parseClientData(clientDataJSON,'webauthn.create',ch.challenge,origin);
+    const attestation=b64urlDecode(body.attestationObject);
+    if(attestation.length>65536)throw waError('Attestation passkey troppo grande');
+    const decoded=cborDecode(attestation);
+    if(decoded.next!==attestation.length||!(decoded.value instanceof Map))throw waError('Attestation passkey non valida');
+    const authData=decoded.value.get('authData');
+    if(!(authData instanceof Uint8Array))throw waError('Attestation passkey senza authData');
+    const parsed=parseAuthData(authData);
+    if(!bytesEqual(parsed.rpIdHash,await sha256Bytes(rpId)))throw waError('RP ID passkey non valido',403);
+    if(!parsed.up||!parsed.uv)throw waError('Serve impronta, volto o PIN del dispositivo (verifica utente)',403);
+    if(!parsed.credentialId||!parsed.publicKeyJwk)throw waError('Credenziale passkey incompleta');
+    const id=b64url(parsed.credentialId);
+    if(body.id&&body.id!==id)throw waError('ID credenziale passkey incoerente');
+    const key='wa-cred:'+await sha256Hex(id), previous=await waGet(env,key);
+    if(previous&&previous.uid!==user.sub)throw waError('Passkey già collegata a un altro account',409);
+    const now=new Date().toISOString();
+    const rec={id,uid:user.sub,email:user.email||'',label:cleanText(body.label,80)||'Telefono',
+      publicKeyJwk:parsed.publicKeyJwk,signCount:parsed.signCount,transports:Array.isArray(body.transports)?body.transports.slice(0,8).map(x=>cleanText(x,30)):[ ],
+      createdAt:previous?previous.createdAt:now,lastUsedAt:now};
+    await waPut(env,key,rec);
+    return otpJson(request,{ok:true,credential:publicCredential(rec,id)});
+  }
+  if(action==='auth-options'){
+    const credentialId=cleanText(body.credentialId,1400);
+    if(!credentialId)throw waError('Nessuna passkey registrata su questo dispositivo',404);
+    const rec=await waGet(env,'wa-cred:'+await sha256Hex(credentialId));
+    if(!rec||rec.uid!==user.sub)throw waError('Passkey non trovata o revocata',404);
+    const ch=await waChallenge(env,user,'get',origin,rpId,credentialId);
+    return otpJson(request,{ok:true,...ch,rpId,allowCredentials:[{id:credentialId,type:'public-key',transports:rec.transports||[]}]});
+  }
+  if(action==='auth-verify'){
+    const ch=await waConsumeChallenge(env,body.challengeId,user,'get',origin,rpId);
+    const credentialId=cleanText(body.id,1400);
+    if(!credentialId||credentialId!==ch.credentialId)throw waError('Credenziale passkey incoerente',401);
+    const key='wa-cred:'+await sha256Hex(credentialId), rec=await waGet(env,key);
+    if(!rec||rec.uid!==user.sub)throw waError('Passkey non trovata o revocata',404);
+    const clientDataJSON=b64urlDecode(body.clientDataJSON);
+    parseClientData(clientDataJSON,'webauthn.get',ch.challenge,origin);
+    const authData=b64urlDecode(body.authenticatorData), signature=b64urlDecode(body.signature);
+    if(authData.length>4096||signature.length>2048)throw waError('Risposta passkey troppo grande');
+    const parsed=parseAuthData(authData);
+    if(!bytesEqual(parsed.rpIdHash,await sha256Bytes(rpId)))throw waError('RP ID passkey non valido',403);
+    if(!parsed.up||!parsed.uv)throw waError('Serve impronta, volto o PIN del dispositivo (verifica utente)',403);
+    const signedData=concatBytes([authData,await sha256Bytes(clientDataJSON)]);
+    if(!await verifyPasskeySignature(rec.publicKeyJwk,signature,signedData))
+      throw waError('Firma passkey non valida',401);
+    if((rec.signCount||0)>0&&parsed.signCount>0&&parsed.signCount<=rec.signCount)
+      throw waError('Contatore passkey anomalo: possibile credenziale clonata',401);
+    rec.signCount=Math.max(rec.signCount||0,parsed.signCount||0);
+    rec.lastUsedAt=new Date().toISOString(); await waPut(env,key,rec);
+    return otpJson(request,{ok:true,unlocked:true,credential:publicCredential(rec,credentialId),unlockedAt:rec.lastUsedAt});
+  }
+  if(action==='list'){
+    const list=await waCredentialsForUser(env,user.sub);
+    return otpJson(request,{ok:true,credentials:list.map(r=>publicCredential(r,cleanText(body.currentId,1400)))});
+  }
+  if(action==='revoke'){
+    const credentialId=cleanText(body.credentialId,1400);
+    if(!credentialId)throw waError('Dispositivo da revocare mancante');
+    const key='wa-cred:'+await sha256Hex(credentialId), rec=await waGet(env,key);
+    if(!rec||rec.uid!==user.sub)throw waError('Passkey non trovata',404);
+    await waDelete(env,key);
+    return otpJson(request,{ok:true,revoked:true,id:credentialId});
+  }
+  return otpJson(request,{ok:false,error:'Azione passkey non riconosciuta'},400);
+}
+export const __webauthnTest={cborDecode,coseToJwk,parseAuthData,parseClientData,derEcdsaToRaw,verifyPasskeySignature,b64urlDecode};
+
+
 /* ══════════════════════════════════════════════════════════════════
    HANDLER PRINCIPALE
    ══════════════════════════════════════════════════════════════════ */
@@ -409,6 +708,12 @@ export default {
       if(request.method==='OPTIONS') return new Response(null,{status:204,headers:otpCors(request)});
       if(request.method!=='POST') return otpJson(request,{ok:false,error:'Method not allowed'},405);
       try{ return await handleOtpVisita(request,env,await request.json().catch(()=>({}))); }
+      catch(e){ return otpJson(request,{ok:false,error:String(e.message||e)},e.status||500); }
+    }
+    if(_url.pathname==='/webauthn'){
+      if(request.method==='OPTIONS') return new Response(null,{status:204,headers:otpCors(request)});
+      if(request.method!=='POST') return otpJson(request,{ok:false,error:'Method not allowed'},405);
+      try{ return await handleWebAuthn(request,env,await request.json().catch(()=>({}))); }
       catch(e){ return otpJson(request,{ok:false,error:String(e.message||e)},e.status||500); }
     }
 
