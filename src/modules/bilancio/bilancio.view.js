@@ -5515,3 +5515,203 @@ window.__ceInternals = {
   }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
   console.info(LOG,'patch attiva v231');
 })();
+
+/* ═══ v232: punti sicuri da simulazione — provvigioni/fatture/pratiche ═══
+   NON tocca Dashboard, Immobili, Clienti. Nessun dato modificato dalla patch:
+   solo avvisi, riepilogo pre-salvataggio e blocchi prima del salvataggio utente.
+   Quota agenzia: valori salvati invariati, etichette chiarite nel riepilogo
+   (lordo totale / agente netto / quanto trattiene l'agenzia). */
+(function(){
+  if(window.__v232Patch) return; window.__v232Patch=true;
+  var LOG='[v232]';
+  function $(id){return document.getElementById(id);}
+  function val(id){var e=$(id);return e?String(e.value||'').trim():'';}
+  function num(id){var s=val(id).replace(/[€\s]/g,'');if(window.parseCurrStr){var n=window.parseCurrStr(s);if(!isNaN(n))return n;}return parseFloat(s.replace(/\./g,'').replace(',','.'))||0;}
+  function eur(n){return '€ '+(Number(n)||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function toast(m){try{window.showToast&&window.showToast(m,'','#DC2626');}catch(e){} }
+  function style(){
+    if($('v232-style'))return;
+    var st=document.createElement('style');st.id='v232-style';
+    st.textContent='.v232{font-family:inherit;margin:10px 0 0;padding:9px 11px;border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text);font-size:.85rem;line-height:1.4;grid-column:1/-1}'
+      +'.v232 h4{margin:0 0 4px;font-size:.9rem}.v232 .meta{display:block;color:var(--text3);font-size:.78rem}'
+      +'.v232 .bad{color:#B91C1C;font-weight:700}.v232 .warn{color:#B45309;font-weight:700}.v232 .ok{color:#15803D;font-weight:700}'
+      +'.v232 label.chk{display:flex;gap:7px;align-items:flex-start;margin-top:7px;cursor:pointer}'
+      +'.v232 .bar{height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin:5px 0}.v232 .bar i{display:block;height:100%;background:#15803D}';
+    document.head.appendChild(st);
+  }
+  function visible(el){return el&&(el.offsetParent!==null||el.classList.contains('open')||el.style.display==='flex'||el.style.display==='block');}
+  function box(modalId,boxId){
+    var m=$(modalId);if(!m)return null;style();
+    var b=$(boxId);
+    if(!b){b=document.createElement('div');b.id=boxId;b.className='v232';
+      var body=m.querySelector('.mbody .fgrid')||m.querySelector('.mbody')||m;
+      body.appendChild(b);}
+    return b;
+  }
+  function asterisks(modalId,ids){
+    var m=$(modalId);if(!m)return;
+    ids.forEach(function(id){var e=$(id);if(!e)return;
+      var row=e.closest('.frow')||e.parentElement;var lab=row&&row.querySelector('.flabel');
+      if(lab&&lab.textContent.indexOf('*')<0)lab.innerHTML+=' <span style="color:var(--red-l,#DC2626)">*</span>';});
+  }
+  /* ── Provvigione ── */
+  function provData(){
+    var tot=num('prov-totale')||(num('prov-quota-v')+num('prov-quota-a'));
+    var agNetto=num('prov-quota-agente-netto');
+    var agLordo=num('prov-quota-agente');
+    return {imm:val('prov-imm-ref'),descr:val('prov-descr'),imp:num('prov-importo'),
+      vend:val('prov-venditore'),acq:val('prov-acquirente'),
+      agente:($('prov-agente')&&$('prov-agente').selectedIndex>0)?$('prov-agente').options[$('prov-agente').selectedIndex].text:'',
+      tot:tot,agLordo:agLordo,agNetto:agNetto,agenziaTrattiene:Math.max(0,tot-agNetto),
+      manual:!!($('v232-prov-manual')&&$('v232-prov-manual').checked)};
+  }
+  function provSummary(d){
+    return 'Riepilogo provvigione prima di salvare:\n'
+      +'Immobile: '+(d.imm!==''?'collegato':'NESSUNO (manuale/non collegata)')+'\n'
+      +'Descrizione: '+(d.descr||'—')+'\nImporto operazione: '+eur(d.imp)+'\n'
+      +'Venditore: '+(d.vend||'—')+' · Acquirente: '+(d.acq||'—')+'\n'
+      +'Agente: '+(d.agente||'NESSUNO')+'\n'
+      +'Provvigione lorda totale: '+eur(d.tot)+'\n'
+      +'Quota agente lorda: '+eur(d.agLordo)+' · netta: '+eur(d.agNetto)+'\n'
+      +'Quanto trattiene l’agenzia (lordo − agente netto): '+eur(d.agenziaTrattiene)+'\n\nSalvare?';
+  }
+  function renderProv(){
+    if(!visible($('modal-prov')))return;
+    asterisks('modal-prov',['prov-descr','prov-importo']);
+    var b=box('modal-prov','v232-prov-box');if(!b)return;
+    var wasManual=!!($('v232-prov-manual')&&$('v232-prov-manual').checked);
+    var d=provData();
+    b.innerHTML='<h4>Controllo prima di salvare</h4>'
+      +(d.imm!==''?'<span class="ok">Immobile collegato.</span>':'<span class="bad">Nessun immobile collegato:</span> selezionalo sopra oppure dichiara che è manuale.')
+      +(d.agente?'':'<span class="meta warn">Nessun agente assegnato: al salvataggio ti chiederò conferma.</span>')
+      +'<span class="meta">Provvigione <b>lorda totale</b> '+eur(d.tot)+' · agente lordo '+eur(d.agLordo)+' · agente <b>netto</b> '+eur(d.agNetto)
+      +' · <b>agenzia trattiene</b> (lordo − agente netto) '+eur(d.agenziaTrattiene)+'. Il campo storico “quota agenzia” resta il lordo totale.</span>'
+      +'<label class="chk"><input type="checkbox" id="v232-prov-manual" '+(wasManual?'checked':'')+'> <span>Provvigione <b>manuale / non collegata</b> a un immobile (scelta esplicita)</span></label>';
+  }
+  /* ── Fattura ── */
+  function fattDup(numero){
+    var list=(window.D&&D.fatture)||[];
+    return list.filter(function(f){return f&&!f.eliminata&&String(f.numero||'').trim().toLowerCase()===String(numero||'').trim().toLowerCase();});
+  }
+  function fattData(){
+    var numero=val('fatt-numero');
+    return {numero:numero,data:val('fatt-data'),dest:val('fatt-dest-nome'),
+      imm:val('fatt-imm-ref'),tot:num('fatt-tot-lordo')||num('fatt-tot-imponibile'),
+      dup:numero?fattDup(numero).length:0,
+      editing:/modifica/i.test(($('mt-fatt')||{}).textContent||''),
+      manual:!!($('v232-fatt-manual')&&$('v232-fatt-manual').checked)};
+  }
+  function fattSummary(d){
+    return 'Riepilogo fattura prima di salvare:\nNumero: '+(d.numero||'—')+' · Data: '+(d.data||'—')+'\n'
+      +'Destinatario: '+(d.dest||'—')+'\nImmobile: '+(d.imm!==''?'collegato':'NESSUNO (manuale/non collegata)')+'\n'
+      +'Totale: '+eur(d.tot)+'\n\nSalvare?';
+  }
+  function renderFatt(){
+    if(!visible($('modal-fattura')))return;
+    asterisks('modal-fattura',['fatt-numero','fatt-data','fatt-dest-nome']);
+    var b=box('modal-fattura','v232-fatt-box');if(!b)return;
+    var wasManual=!!($('v232-fatt-manual')&&$('v232-fatt-manual').checked);
+    var d=fattData();
+    var dupBad=d.dup>0&&(!d.editing||d.dup>1);
+    b.innerHTML='<h4>Controllo prima di salvare</h4>'
+      +(dupBad?'<span class="bad">Numero fattura già presente ('+esc(d.numero)+'): cambialo, il salvataggio verrà bloccato.</span>'
+        :'<span class="ok">Numero fattura senza doppioni.</span>')
+      +(d.imm!==''?'<span class="meta ok">Immobile collegato.</span>':'<span class="meta bad">Nessun immobile collegato:</span><span class="meta"> selezionalo oppure dichiara che è manuale.</span>')
+      +'<span class="meta">Destinatario '+(d.dest?esc(d.dest):'<span class="warn">mancante</span>')+' · totale '+eur(d.tot)+'</span>'
+      +'<label class="chk"><input type="checkbox" id="v232-fatt-manual" '+(wasManual?'checked':'')+'> <span>Fattura <b>manuale / non collegata</b> a un immobile (scelta esplicita)</span></label>';
+  }
+  /* ── Pratica: completezza ── */
+  var PRAT_FIELDS=[['pim-acquirente','acquirente'],['pim-tel-a','telefono acquirente'],['pim-dprop','data proposta'],
+    ['pim-importo-prop','importo proposta'],['pim-caparra','caparra'],['pim-scad-prop','scadenza proposta'],
+    ['pim-esito-prop','esito proposta'],['pim-notaio','notaio'],['pim-drogito','data rogito']];
+  function pratCompleteness(){
+    var done=[],miss=[];
+    PRAT_FIELDS.forEach(function(f){(val(f[0])?done:miss).push(f[1]);});
+    return {pct:Math.round(done.length/PRAT_FIELDS.length*100),done:done,miss:miss};
+  }
+  function renderPrat(){
+    if(!visible($('modal-pratica-imm')))return;
+    asterisks('modal-pratica-imm',['pim-acquirente']);
+    var b=box('modal-pratica-imm','v232-prat-box');if(!b)return;
+    var c=pratCompleteness();
+    b.innerHTML='<h4>Completezza pratica: '+c.pct+'%</h4><div class="bar"><i style="width:'+c.pct+'%"></i></div>'
+      +(c.miss.length?'<span class="meta warn">Mancano: '+esc(c.miss.join(', '))+'.</span>'
+        :'<span class="meta ok">Tutti i campi chiave compilati.</span>')
+      +'<span class="meta">Immobile '+(val('pim-imm-descr')?esc(val('pim-imm-descr')):'—')+' · acquirente '+(val('pim-acquirente')?esc(val('pim-acquirente')):'—')
+      +' · proposta '+eur(num('pim-importo-prop'))+' · esito '+(val('pim-esito-prop')||'—')+'</span>';
+  }
+  function pratPanel(){
+    var sec=$('sec-pratiche');if(!sec)return;style();
+    var list=((window.D&&D.pratiche)||[]).map(function(p,i){return {p:p,i:i};})
+      .filter(function(x){return x.p&&!x.p.eliminata&&['chiusa','archiviata','annullata','conclusa'].indexOf(String(x.p.stato||'').toLowerCase())<0;});
+    function comp(p){
+      var checks=[['acquirente',p.acquirente],['telefono acquirente',p.telAcq||p.telefono],['data proposta',p.dprop||p.dataProp],
+        ['importo proposta',p.importoProp||p.importo],['caparra',p.caparra],['scadenza proposta',p.scadProp],
+        ['esito proposta',p.esitoProp],['notaio',p.notaio],['data rogito',p.drogito||p.dataRogito]];
+      var miss=checks.filter(function(c){return !c[1];}).map(function(c){return c[0];});
+      return {pct:Math.round((checks.length-miss.length)/checks.length*100),miss:miss};
+    }
+    var html='<h4>Completezza pratiche aperte</h4>'
+      +(list.length?list.slice(0,15).map(function(x){var c=comp(x.p);
+          return '<div style="padding:5px 0;border-top:1px solid var(--border)"><b>'+esc(x.p.acquirente||x.p.venditore||'Pratica')+'</b> · '+c.pct+'%'
+            +'<span class="meta">'+(c.miss.length?'Mancano: '+esc(c.miss.join(', ')):'Completa nei campi chiave')+'</span></div>';}).join('')
+        :'<span class="meta">Nessuna pratica aperta.</span>');
+    var old=$('v232-pratiche');
+    if(old){if(old.innerHTML!==html)old.innerHTML=html;return;}
+    var div=document.createElement('div');div.id='v232-pratiche';div.className='v232';div.innerHTML=html;
+    var anchor=$('v231-pratiche');
+    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(div,anchor.nextSibling);
+    else sec.insertBefore(div,sec.firstChild);
+  }
+  function renderAll(){
+    try{
+      document.querySelectorAll('#sec-dashboard .v232,#sec-immobili .v232,#sec-clienti .v232,#sec-scheda-immobile .v232,#sec-scheda-cliente .v232')
+        .forEach(function(el){el.remove();});
+      renderProv();renderFatt();renderPrat();pratPanel();
+    }catch(e){console.warn(LOG,e);}
+  }
+  /* ── Wrapper salvataggi ── */
+  function wrap(){
+    if(typeof window.saveProv==='function'&&!window.saveProv.__v232){
+      var origProv=window.saveProv;
+      window.saveProv=function(){
+        renderProv();var d=provData();
+        if(d.imm===''&&!d.manual){toast('Seleziona l’immobile o dichiara provvigione manuale/non collegata');var p=$('prov-imm-selected');if(p)p.scrollIntoView({behavior:'smooth',block:'center'});return;}
+        if(!d.agente&&!window.confirm('Nessun agente assegnato a questa provvigione.\n\nSalvare comunque senza agente?'))return;
+        if(!window.confirm(provSummary(d)))return;
+        return origProv.apply(this,arguments);
+      };window.saveProv.__v232=true;
+    }
+    if(typeof window.saveFattura==='function'&&!window.saveFattura.__v232){
+      var origFatt=window.saveFattura;
+      window.saveFattura=function(){
+        renderFatt();var d=fattData();
+        if(d.numero&&d.dup>0&&(!d.editing||d.dup>1)){toast('Numero fattura già presente: '+d.numero);var n=$('fatt-numero');if(n){n.focus();n.select&&n.select();}return;}
+        if(d.imm===''&&!d.manual){toast('Seleziona l’immobile o dichiara fattura manuale/non collegata');var s=$('fatt-imm-ref');if(s)s.focus();return;}
+        if(!window.confirm(fattSummary(d)))return;
+        return origFatt.apply(this,arguments);
+      };window.saveFattura.__v232=true;
+    }
+    if(typeof window.savePraticaImm==='function'&&!window.savePraticaImm.__v232){
+      var origPrat=window.savePraticaImm;
+      window.savePraticaImm=function(){
+        renderPrat();var c=pratCompleteness();
+        var msg='Riepilogo pratica prima di salvare:\nImmobile: '+(val('pim-imm-descr')||'—')
+          +'\nAcquirente: '+(val('pim-acquirente')||'—')+'\nProposta: '+eur(num('pim-importo-prop'))
+          +' · Esito: '+(val('pim-esito-prop')||'—')+'\nCompletezza campi chiave: '+c.pct+'%'
+          +(c.miss.length?'\nMancano: '+c.miss.join(', '):'')+'\n\nSalvare?';
+        if(!window.confirm(msg))return;
+        return origPrat.apply(this,arguments);
+      };window.savePraticaImm.__v232=true;
+    }
+  }
+  var timer=null;
+  function schedule(){if(timer)return;timer=setTimeout(function(){timer=null;wrap();renderAll();},160);}
+  document.addEventListener('input',schedule,true);
+  document.addEventListener('change',schedule,true);
+  document.addEventListener('click',schedule,true);
+  wrap();renderAll();
+  var tries=0,iv=setInterval(function(){wrap();renderAll();if(++tries>=40)clearInterval(iv);},1500);
+  console.info(LOG,'patch attiva v232');
+})();
