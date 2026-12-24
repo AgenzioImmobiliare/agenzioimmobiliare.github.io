@@ -5715,3 +5715,148 @@ window.__ceInternals = {
   var tries=0,iv=setInterval(function(){wrap();renderAll();if(++tries>=40)clearInterval(iv);},1500);
   console.info(LOG,'patch attiva v232');
 })();
+
+/* ═══ v233: OTP email registrazione visite — SOLO sezione Visite ═══ */
+(function(){
+  if(window.__v233OtpPatch) return; window.__v233OtpPatch=true;
+  var state={visitId:'',email:'',worker:'',link:'',requestId:'',status:'',evidence:null,msg:'',busy:false};
+  function $(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function toast(m){if(typeof window.showToast==='function')window.showToast(m,'','#B45309');else alert(m);}
+  function visits(){return ((window.D&&D.visite)||[]).filter(function(v){return v&&v.id;})
+    .slice().sort(function(a,b){return String(b.data||'').localeCompare(String(a.data||''));}).slice(0,80);}
+  function visit(){return visits().filter(function(v){return String(v.id)===String(state.visitId);})[0]||visits()[0]||null;}
+  function emailFor(v){
+    if(!v)return '';
+    if(v.email)return v.email;
+    var c=null;
+    if(v.cliUuid)c=((window.D&&D.clienti)||[]).filter(function(x){return x&&x.uuid===v.cliUuid;})[0];
+    if(!c&&v.cliRef!==''&&v.cliRef!=null)c=(window.D&&D.clienti||[])[parseInt(v.cliRef)];
+    return (c&&c.email)||'';
+  }
+  function workerDefault(){
+    if(state.worker)return state.worker;
+    try{var saved=localStorage.getItem('v233_otp_worker');if(saved)return saved;}catch(e){}
+    try{var cfg=JSON.parse(localStorage.getItem('_emailSitoConfig_v1')||'{}');if(cfg.cf_url)return String(cfg.cf_url).replace(/\/+$/,'');}catch(e){}
+    return 'https://fetch-site-emails.immobiliare-agropoli.workers.dev';
+  }
+  function style(){
+    if($('v233-style'))return;var st=document.createElement('style');st.id='v233-style';
+    st.textContent='.v233{font-family:inherit;margin:0 0 10px;padding:11px;border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text);font-size:.86rem;line-height:1.4}'
+      +'.v233 h3{margin:0;font-size:.98rem}.v233 .sub{color:var(--text3);font-size:.78rem;margin:2px 0 8px}'
+      +'.v233-tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.v233-tools select,.v233-tools input{min-height:34px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;max-width:100%}'
+      +'.v233 .grow{flex:1 1 230px}.v233 .msg{margin-top:8px;font-weight:650}.v233 .ok{color:#15803D}.v233 .warn{color:#B45309}'
+      +'.v233-link{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}.v233-link input{flex:1 1 320px;min-height:34px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}'
+      +'#v233-qr{background:#fff;padding:8px;border-radius:10px;border:1px solid var(--border)}'
+      +'@media(max-width:640px){.v233-tools>*{flex:1 1 100%}}';
+    document.head.appendChild(st);
+  }
+  function statusLabel(v){
+    var o=(v&&v.otpVisita)||{};
+    if(state.requestId&&v&&String(v.id)===String(state.visitId)&&state.status)return state.status;
+    return o.status||'non richiesta';
+  }
+  function render(){
+    var sec=$('sec-visite');if(!sec)return;style();
+    document.querySelectorAll('#sec-dashboard .v233,#sec-immobili .v233,#sec-clienti .v233,#sec-scheda-immobile .v233,#sec-scheda-cliente .v233')
+      .forEach(function(el){el.remove();});
+    var list=visits(),v=visit();
+    if(v&&!state.visitId)state.visitId=String(v.id);
+    if(v&&state.emailVisitId!==String(v.id)){state.email=emailFor(v);state.emailVisitId=String(v.id);}
+    var html='<h3>Conferma visita con OTP email</h3><div class="sub">Link/QR per il cliente: dichiarazione, privacy e codice monouso via email. Firma elettronica semplice con registro prove; non è FEA.</div>'
+      +(list.length?'<div class="v233-tools"><select class="grow" aria-label="Visita da confermare" onchange="__v233OtpVisit(this.value)">'
+        +list.map(function(x){return '<option value="'+esc(x.id)+'"'+(String(x.id)===String(state.visitId)?' selected':'')+'>'
+          +esc((x.data||'')+' '+(x.ora||'')+' · '+(x.cliente||'Cliente')+' · '+(x.immTitolo||x.ref||'Immobile'))+'</option>';}).join('')
+        +'</select><input class="grow" type="email" aria-label="Email cliente" placeholder="Email cliente" value="'+esc(state.email)+'" oninput="__v233OtpField(\'email\',this.value)">'
+        +'<input class="grow" type="url" aria-label="URL Worker OTP" placeholder="URL Worker OTP" value="'+esc(workerDefault())+'" oninput="__v233OtpField(\'worker\',this.value)">'
+        +'<button class="btn btn-primary btn-sm" '+(state.busy?'disabled':'')+' onclick="__v233OtpCreate()">Crea link OTP</button>'
+        +'<button class="btn btn-outline btn-sm" '+(state.busy?'disabled':'')+' onclick="__v233OtpStatus()">Aggiorna stato</button>'
+        +(state.evidence?'<button class="btn btn-outline btn-sm" onclick="__v233OtpPrint()">Stampa / PDF prove</button>':'')
+        +'</div><div class="msg">Stato: <span class="'+(statusLabel(v)==='confirmed'?'ok':'warn')+'">'+esc(statusLabel(v))+'</span>'
+        +(v&&v.otpVisita&&v.otpVisita.confirmedAt?' · confermata '+esc(new Date(v.otpVisita.confirmedAt).toLocaleString('it-IT')):'')+'</div>'
+        :( '<div>Nessuna visita registrata: crea prima la visita, poi genera il link OTP.</div>'))
+      +(state.msg?'<div class="msg">'+esc(state.msg)+'</div>':'')
+      +(state.link?'<div class="v233-link"><div id="v233-qr" aria-label="QR conferma visita"></div><input readonly value="'+esc(state.link)+'" aria-label="Link conferma visita">'
+        +'<button class="btn btn-outline btn-sm" onclick="__v233OtpCopy()">Copia link</button></div>':'');
+    var old=$('v233-otp-visite');
+    if(old){if(old.innerHTML!==html){old.innerHTML=html;drawQr();}return;}
+    var div=document.createElement('div');div.id='v233-otp-visite';div.className='v233';div.innerHTML=html;
+    var anchor=$('ae-vis-host');
+    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(div,anchor);
+    else sec.insertBefore(div,sec.firstChild);
+    drawQr();
+  }
+  function drawQr(){
+    var el=$('v233-qr');if(!el||!state.link||typeof QRCode==='undefined')return;
+    el.innerHTML='';try{new QRCode(el,{text:state.link,width:150,height:150,correctLevel:QRCode.CorrectLevel.M});}catch(e){}
+  }
+  async function api(payload,auth){
+    var worker=workerDefault().replace(/\/+$/,'');
+    try{localStorage.setItem('v233_otp_worker',worker);}catch(e){}
+    var headers={'Content-Type':'application/json'};
+    if(auth){
+      var user=window.firebase&&firebase.auth&&firebase.auth().currentUser;
+      if(!user)throw new Error('Utente Firebase non collegato: rientra nel gestionale');
+      headers.Authorization='Bearer '+(await user.getIdToken());
+    }
+    var r=await fetch(worker+'/otp-visita',{method:'POST',headers:headers,body:JSON.stringify(payload)});
+    var d=await r.json().catch(function(){return{};});
+    if(!r.ok||!d.ok)throw new Error(d.error||('Worker OTP HTTP '+r.status));
+    return d;
+  }
+  window.__v233OtpVisit=function(id){state.visitId=id;state.link='';state.requestId='';state.status='';state.evidence=null;state.msg='';var v=visit();state.email=emailFor(v);state.emailVisitId=id;render();};
+  window.__v233OtpField=function(k,v){state[k]=v;};
+  window.__v233OtpCopy=function(){
+    if(navigator.clipboard)navigator.clipboard.writeText(state.link).then(function(){toast('Link OTP copiato');});
+    else prompt('Copia il link OTP',state.link);
+  };
+  window.__v233OtpCreate=async function(){
+    var v=visit();if(!v)return;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(state.email||'')){toast('Inserisci un’email cliente valida');return;}
+    state.busy=true;state.msg='Creazione richiesta sicura…';render();
+    try{
+      var d=await api({action:'create',visitaId:String(v.id),cliente:v.cliente||'',email:state.email,
+        immobile:v.immTitolo||v.ref||'Immobile',dataVisita:v.data||'',oraVisita:v.ora||'',agente:v.agente||''},true);
+      state.requestId=d.id;state.status=d.record.status;
+      var base=location.origin+location.pathname.replace(/[^/]*$/,'')+'visita-otp.html';
+      state.link=base+'#id='+encodeURIComponent(d.id)+'&t='+encodeURIComponent(d.token)+'&w='+encodeURIComponent(workerDefault());
+      v.otpVisita={requestId:d.id,status:d.record.status,email:state.email,createdAt:d.record.createdAt,
+        declarationHash:d.record.declarationHash};
+      if(typeof window.saveD==='function')saveD();
+      state.msg='Link pronto: mostralo come QR o copialo al cliente. Il codice arriverà solo alla sua email.';
+    }catch(e){state.msg='Non attivo: '+e.message;}
+    state.busy=false;render();
+  };
+  window.__v233OtpStatus=async function(){
+    var v=visit();if(!v)return;
+    var id=state.requestId||(v.otpVisita&&v.otpVisita.requestId);
+    if(!id){toast('Crea prima il link OTP per questa visita');return;}
+    state.busy=true;state.msg='Controllo stato…';render();
+    try{
+      var d=await api({action:'status-agent',id:id},true),r=d.record;
+      state.requestId=id;state.status=r.status;state.evidence=r;
+      v.otpVisita=Object.assign({},v.otpVisita||{},{requestId:id,status:r.status,email:r.email,
+        confirmedAt:r.confirmedAt,evidenceHash:r.evidenceHash,declarationHash:r.declarationHash,events:r.events});
+      if(typeof window.saveD==='function')saveD();
+      state.msg=r.status==='confirmed'?'Conferma OTP registrata e salvata nella visita.':'Stato aggiornato: '+r.status;
+    }catch(e){state.msg='Controllo non riuscito: '+e.message;}
+    state.busy=false;render();
+  };
+  window.__v233OtpPrint=function(){
+    var r=state.evidence,v=visit();if(!r||!v)return;
+    var w=window.open('','_blank');if(!w){toast('Consenti le finestre popup per stampare');return;}
+    w.document.write('<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Registro prove visita OTP</title>'+
+      '<style>body{font-family:Arial,sans-serif;margin:40px;line-height:1.55;color:#17202a}h1{font-size:20px}.box{border:1px solid #cbd5e1;border-radius:10px;padding:16px}small{color:#64748b;word-break:break-all}</style></head><body>'+
+      '<h1>Registro prove — conferma visita OTP email</h1><div class="box"><b>'+esc(r.cliente)+'</b><br>'+esc(r.immobile)+
+      '<br>Data visita: '+esc(r.dataVisita)+(r.oraVisita?' ore '+esc(r.oraVisita):'')+'<br>Email verificata: '+esc(r.email||r.emailMasked)+
+      '<br>Stato: '+esc(r.status)+'<br>Confermata: '+esc(r.confirmedAt?new Date(r.confirmedAt).toLocaleString('it-IT'):'—')+
+      '<p>'+esc(r.dichiarazione)+'</p><small>Hash dichiarazione: '+esc(r.declarationHash)+'<br>Hash registro prove: '+esc(r.evidenceHash||'—')+
+      '<br>Eventi: '+esc(JSON.stringify(r.events||[]))+'</small></div><script>window.onload=function(){window.print()}<\/script></body></html>');
+    w.document.close();
+  };
+  var timer=null;
+  function schedule(){if(timer)return;timer=setTimeout(function(){timer=null;render();},180);}
+  document.addEventListener('click',schedule,true);
+  render();var tries=0,iv=setInterval(function(){render();if(++tries>=40)clearInterval(iv);},1500);
+  console.info('[v233] OTP visite attivo solo in #sec-visite');
+})();

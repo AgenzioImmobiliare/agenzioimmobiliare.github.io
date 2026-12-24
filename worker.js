@@ -179,11 +179,238 @@ function extractBetween(text, start, end) {
   return endIdx === -1 ? after.trim().slice(0, 80) : after.slice(0, endIdx).trim();
 }
 
+
+/* ══════════════════════════════════════════════════════════════════
+   OTP EMAIL REGISTRAZIONE VISITE (v233)
+   - OTP generato e verificato solo nel Worker; nel browser non arriva
+     mai il codice in chiaro e nello storage resta solo il suo HMAC.
+   - Stato in Durable Object (binding OTP_VISITE), link cliente con
+     token casuale di cui si conserva solo l'hash SHA-256.
+   - Invio tramite Gmail API con le credenziali già nei Secret: il
+     refresh token deve avere anche lo scope gmail.send.
+   ══════════════════════════════════════════════════════════════════ */
+const OTP_PROJECT_ID = 'agenzioimmobiliare';
+const OTP_ALLOWED_ORIGINS = [
+  'https://agenzioimmobiliare.github.io',
+  'http://localhost:8000','http://127.0.0.1:8000','http://localhost:5173','http://127.0.0.1:5173'
+];
+function otpCors(request){
+  const origin=request.headers.get('Origin')||'';
+  const allowed=OTP_ALLOWED_ORIGINS.includes(origin)?origin:OTP_ALLOWED_ORIGINS[0];
+  return {'Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Methods':'POST, OPTIONS',
+    'Access-Control-Allow-Headers':'Content-Type, Authorization','Vary':'Origin'};
+}
+function otpJson(request,data,status=200){
+  return new Response(JSON.stringify(data),{status,headers:{...otpCors(request),'Content-Type':'application/json','Cache-Control':'no-store'}});
+}
+const enc=new TextEncoder();
+function b64url(bytes){
+  let bin=''; const arr=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+  for(let i=0;i<arr.length;i+=0x8000) bin+=String.fromCharCode(...arr.subarray(i,i+0x8000));
+  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64urlText(text){ return b64url(enc.encode(text)); }
+async function sha256Hex(text){
+  const h=await crypto.subtle.digest('SHA-256',enc.encode(text));
+  return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function hmacHex(secret,text){
+  const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=await crypto.subtle.sign('HMAC',key,enc.encode(text));
+  return [...new Uint8Array(sig)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function safeEqual(a,b){
+  a=String(a||''); b=String(b||''); if(a.length!==b.length) return false;
+  let d=0; for(let i=0;i<a.length;i++) d|=a.charCodeAt(i)^b.charCodeAt(i); return d===0;
+}
+function randomToken(bytes=32){ const a=new Uint8Array(bytes); crypto.getRandomValues(a); return b64url(a); }
+function cleanText(v,max=300){ return String(v||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max); }
+function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v||'').trim()) && String(v).length<=254; }
+function maskEmail(email){
+  const [u,d]=String(email).split('@'); if(!d) return '***';
+  return (u.slice(0,1)||'*')+'***@'+d;
+}
+async function verifyFirebaseToken(request){
+  const auth=request.headers.get('Authorization')||'';
+  if(!auth.startsWith('Bearer ')) throw Object.assign(new Error('Accesso gestionale richiesto'),{status:401});
+  const token=auth.slice(7), parts=token.split('.');
+  if(parts.length!==3) throw Object.assign(new Error('Token non valido'),{status:401});
+  const decode=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0))));
+  const header=decode(parts[0]), payload=decode(parts[1]), now=Math.floor(Date.now()/1000);
+  if(header.alg!=='RS256'||payload.aud!==OTP_PROJECT_ID||payload.iss!=='https://securetoken.google.com/'+OTP_PROJECT_ID||!payload.sub||payload.exp<=now||payload.iat>now+300)
+    throw Object.assign(new Error('Token gestionale non valido o scaduto'),{status:401});
+  const jwksResp=await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+  if(!jwksResp.ok) throw new Error('Verifica accesso non disponibile');
+  const jwks=await jwksResp.json(), jwk=(jwks.keys||[]).find(k=>k.kid===header.kid);
+  if(!jwk) throw Object.assign(new Error('Chiave token non riconosciuta'),{status:401});
+  const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+  const sig=Uint8Array.from(atob(parts[2].replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(parts[2].length/4)*4,'=')),c=>c.charCodeAt(0));
+  const ok=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,sig,enc.encode(parts[0]+'.'+parts[1]));
+  if(!ok) throw Object.assign(new Error('Firma token non valida'),{status:401});
+  return payload;
+}
+export class OtpVisitaStore {
+  constructor(ctx){ this.ctx=ctx; }
+  async fetch(request){
+    const body=await request.json().catch(()=>({}));
+    if(body.op==='create'){
+      const key='req:'+body.record.id;
+      if(await this.ctx.storage.get(key)) return Response.json({ok:false,error:'exists'},{status:409});
+      await this.ctx.storage.put(key,body.record); return Response.json({ok:true});
+    }
+    if(body.op==='get'){
+      const rec=await this.ctx.storage.get('req:'+body.id);
+      return Response.json({ok:!!rec,record:rec||null},{status:rec?200:404});
+    }
+    if(body.op==='put'){
+      await this.ctx.storage.put('req:'+body.record.id,body.record); return Response.json({ok:true});
+    }
+    return Response.json({ok:false},{status:400});
+  }
+}
+async function otpStore(env,body){
+  if(!env.OTP_VISITE) throw new Error('Binding Durable Object OTP_VISITE non configurato nel Worker');
+  const stub=env.OTP_VISITE.get(env.OTP_VISITE.idFromName('otp-visite-v1'));
+  const resp=await stub.fetch('https://otp.internal/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return {status:resp.status,data:await resp.json().catch(()=>({}))};
+}
+async function getOtpRecord(env,id){
+  if(!/^[A-Za-z0-9_-]{12,64}$/.test(String(id||''))) return null;
+  const r=await otpStore(env,{op:'get',id}); return r.data.record||null;
+}
+async function putOtpRecord(env,record){ await otpStore(env,{op:'put',record}); }
+async function sendGmail(env,to,subject,text){
+  const accessToken=await getAccessToken(env);
+  const mime=['To: '+to,'Subject: =?UTF-8?B?'+btoa(String.fromCharCode(...enc.encode(subject)))+'?=',
+    'MIME-Version: 1.0','Content-Type: text/plain; charset="UTF-8"','Content-Transfer-Encoding: 8bit','',text].join('\r\n');
+  const resp=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{
+    method:'POST',headers:{'Authorization':'Bearer '+accessToken,'Content-Type':'application/json'},
+    body:JSON.stringify({raw:b64urlText(mime)})});
+  const data=await resp.json().catch(()=>({}));
+  if(!resp.ok){
+    const msg=(data.error&&data.error.message)||('Gmail API HTTP '+resp.status);
+    if(resp.status===403||/insufficient|scope|permission/i.test(msg))
+      throw new Error('Gmail non autorizzata all’invio: rigenera il REFRESH_TOKEN del Worker includendo lo scope https://www.googleapis.com/auth/gmail.send');
+    throw new Error('Invio email fallito: '+msg);
+  }
+  return data.id||'';
+}
+function publicRecord(rec){
+  return {id:rec.id,status:rec.status,cliente:rec.cliente,emailMasked:maskEmail(rec.email),
+    immobile:rec.immobile,dataVisita:rec.dataVisita,oraVisita:rec.oraVisita,agente:rec.agente,
+    dichiarazione:rec.dichiarazione,createdAt:rec.createdAt,linkExpiresAt:rec.linkExpiresAt,
+    otpExpiresAt:rec.otpExpiresAt||null,confirmedAt:rec.confirmedAt||null,
+    evidenceHash:rec.evidenceHash||null,declarationHash:rec.declarationHash};
+}
+async function handleOtpVisita(request,env,body){
+  const action=String(body.action||'');
+  if(action==='create'){
+    const user=await verifyFirebaseToken(request);
+    const cliente=cleanText(body.cliente,160), email=cleanText(body.email,254).toLowerCase();
+    const immobile=cleanText(body.immobile,300), dataVisita=cleanText(body.dataVisita,20);
+    const oraVisita=cleanText(body.oraVisita,10), agente=cleanText(body.agente,160);
+    const visitaId=cleanText(body.visitaId,100);
+    if(!cliente||!validEmail(email)||!immobile||!dataVisita)
+      return otpJson(request,{ok:false,error:'Cliente, email valida, immobile e data visita sono obbligatori'},400);
+    const id=randomToken(18), token=randomToken(32), now=new Date();
+    const dichiarazione='Dichiaro di aver effettuato, tramite FRIMM Capital Casa Paestum'+(agente?' e l’agente '+agente:'')+
+      ', la visita dell’immobile “'+immobile+'” in data '+dataVisita+(oraVisita?' alle ore '+oraVisita:'')+
+      '. Confermo che i dati indicati sono corretti e che la presente conferma OTP attesta la registrazione della visita.';
+    const rec={id,tokenHash:await sha256Hex(token),ownerUid:user.sub,ownerEmail:user.email||'',visitaId,
+      cliente,email,immobile,dataVisita,oraVisita,agente,dichiarazione,
+      declarationHash:await sha256Hex(dichiarazione),status:'created',createdAt:now.toISOString(),
+      linkExpiresAt:new Date(now.getTime()+7*86400000).toISOString(),otpHash:null,otpExpiresAt:null,
+      attempts:0,sends:0,lastSendAt:null,acceptedAt:null,confirmedAt:null,evidenceHash:null,events:[
+        {type:'created',at:now.toISOString(),by:user.email||user.sub}]};
+    const r=await otpStore(env,{op:'create',record:rec});
+    if(!r.data.ok) return otpJson(request,{ok:false,error:'Impossibile creare la richiesta'},500);
+    return otpJson(request,{ok:true,id,token,record:publicRecord(rec)});
+  }
+  const rec=await getOtpRecord(env,body.id);
+  if(!rec) return otpJson(request,{ok:false,error:'Richiesta non trovata'},404);
+  if(action==='status-agent'){
+    const user=await verifyFirebaseToken(request);
+    if(rec.ownerUid!==user.sub) return otpJson(request,{ok:false,error:'Richiesta di un altro utente'},403);
+    return otpJson(request,{ok:true,record:{...publicRecord(rec),email:rec.email,visitaId:rec.visitaId,events:rec.events}});
+  }
+  const tokenHash=await sha256Hex(String(body.token||''));
+  if(!safeEqual(tokenHash,rec.tokenHash)) return otpJson(request,{ok:false,error:'Link non valido'},403);
+  if(new Date(rec.linkExpiresAt).getTime()<Date.now()&&rec.status!=='confirmed')
+    return otpJson(request,{ok:false,error:'Link scaduto: chiedi all’agenzia un nuovo link'},410);
+  if(action==='get') return otpJson(request,{ok:true,record:publicRecord(rec)});
+  if(action==='send'){
+    if(rec.status==='confirmed') return otpJson(request,{ok:false,error:'Visita già confermata'},409);
+    if(!body.acceptDeclaration||!body.acceptPrivacy)
+      return otpJson(request,{ok:false,error:'Accetta dichiarazione e informativa privacy'},400);
+    const now=Date.now();
+    if(rec.lastSendAt&&now-new Date(rec.lastSendAt).getTime()<60000)
+      return otpJson(request,{ok:false,error:'Attendi 60 secondi prima di richiedere un nuovo codice'},429);
+    if((rec.sends||0)>=5) return otpJson(request,{ok:false,error:'Limite invii raggiunto: contatta l’agenzia'},429);
+    const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+    const pepper=env.OTP_PEPPER||env.CLIENT_SECRET;
+    if(!pepper) return otpJson(request,{ok:false,error:'Secret OTP_PEPPER/CLIENT_SECRET mancante nel Worker'},500);
+    rec.otpHash=await hmacHex(pepper,rec.id+':'+code);
+    rec.otpExpiresAt=new Date(now+10*60000).toISOString(); rec.attempts=0;
+    rec.sends=(rec.sends||0)+1; rec.lastSendAt=new Date(now).toISOString();
+    rec.acceptedAt=new Date(now).toISOString(); rec.status='otp_sent';
+    rec.acceptIp=request.headers.get('CF-Connecting-IP')||''; rec.acceptUa=cleanText(request.headers.get('User-Agent'),300);
+    rec.events.push({type:'otp_sent',at:rec.lastSendAt,email:maskEmail(rec.email)});
+    await putOtpRecord(env,rec);
+    try{
+      await sendGmail(env,rec.email,'Codice conferma visita — FRIMM Capital Casa Paestum',
+        'Buongiorno '+rec.cliente+',\n\nil codice monouso per confermare la registrazione della visita è: '+code+
+        '\n\nImmobile: '+rec.immobile+'\nData visita: '+rec.dataVisita+(rec.oraVisita?' ore '+rec.oraVisita:'')+
+        '\nIl codice scade tra 10 minuti. Non comunicarlo a nessuno.\n\nFRIMM Capital Casa Paestum');
+    }catch(e){
+      rec.otpHash=null; rec.otpExpiresAt=null; rec.status='send_error';
+      rec.events.push({type:'send_error',at:new Date().toISOString(),error:String(e.message||e).slice(0,300)});
+      await putOtpRecord(env,rec); throw e;
+    }
+    return otpJson(request,{ok:true,record:publicRecord(rec)});
+  }
+  if(action==='verify'){
+    if(rec.status==='confirmed') return otpJson(request,{ok:true,record:publicRecord(rec)});
+    if(!rec.otpHash||!rec.otpExpiresAt) return otpJson(request,{ok:false,error:'Richiedi prima il codice email'},400);
+    if(new Date(rec.otpExpiresAt).getTime()<Date.now()){
+      rec.otpHash=null; rec.status='otp_expired'; rec.events.push({type:'otp_expired',at:new Date().toISOString()});
+      await putOtpRecord(env,rec); return otpJson(request,{ok:false,error:'Codice scaduto: richiedine uno nuovo'},410);
+    }
+    if((rec.attempts||0)>=5) return otpJson(request,{ok:false,error:'Troppi tentativi: richiedi un nuovo codice'},429);
+    const code=String(body.code||'').replace(/\D/g,'');
+    const pepper=env.OTP_PEPPER||env.CLIENT_SECRET;
+    const hash=await hmacHex(pepper,rec.id+':'+code);
+    if(!/^\d{6}$/.test(code)||!safeEqual(hash,rec.otpHash)){
+      rec.attempts=(rec.attempts||0)+1;
+      rec.events.push({type:'otp_wrong',at:new Date().toISOString(),attempts:rec.attempts});
+      if(rec.attempts>=5){rec.otpHash=null;rec.status='otp_locked';}
+      await putOtpRecord(env,rec);
+      return otpJson(request,{ok:false,error:'Codice non corretto',attemptsLeft:Math.max(0,5-rec.attempts)},400);
+    }
+    const now=new Date().toISOString();
+    rec.status='confirmed'; rec.confirmedAt=now; rec.otpHash=null; rec.otpExpiresAt=null;
+    rec.confirmIp=request.headers.get('CF-Connecting-IP')||''; rec.confirmUa=cleanText(request.headers.get('User-Agent'),300);
+    rec.events.push({type:'confirmed',at:now,email:maskEmail(rec.email)});
+    rec.evidenceHash=await sha256Hex(JSON.stringify({id:rec.id,visitaId:rec.visitaId,cliente:rec.cliente,
+      email:rec.email,immobile:rec.immobile,dataVisita:rec.dataVisita,oraVisita:rec.oraVisita,agente:rec.agente,
+      declarationHash:rec.declarationHash,acceptedAt:rec.acceptedAt,confirmedAt:now,events:rec.events}));
+    await putOtpRecord(env,rec);
+    return otpJson(request,{ok:true,record:publicRecord(rec)});
+  }
+  return otpJson(request,{ok:false,error:'Azione OTP non riconosciuta'},400);
+}
+
 /* ══════════════════════════════════════════════════════════════════
    HANDLER PRINCIPALE
    ══════════════════════════════════════════════════════════════════ */
 export default {
   async fetch(request, env) {
+    const _url=new URL(request.url);
+    if(_url.pathname==='/otp-visita'){
+      if(request.method==='OPTIONS') return new Response(null,{status:204,headers:otpCors(request)});
+      if(request.method!=='POST') return otpJson(request,{ok:false,error:'Method not allowed'},405);
+      try{ return await handleOtpVisita(request,env,await request.json().catch(()=>({}))); }
+      catch(e){ return otpJson(request,{ok:false,error:String(e.message||e)},e.status||500); }
+    }
 
     /* ── CORS ───────────────────────────────────────────────────── */
     const corsHeaders = {

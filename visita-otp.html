@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conferma visita — FRIMM Capital Casa Paestum</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f4f6f8;color:#17202a;margin:0;padding:18px}
+.card{max-width:620px;margin:24px auto;background:#fff;border:1px solid #dbe2ea;border-radius:16px;padding:22px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
+h1{font-size:1.35rem;margin:0 0 6px}.sub{color:#64748b}.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:16px 0;line-height:1.5}
+label.chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0;line-height:1.45}input[type=checkbox]{margin-top:3px;width:18px;height:18px}
+button{width:100%;border:0;border-radius:10px;padding:13px 16px;background:#123c69;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.55}input[type=text]{width:100%;box-sizing:border-box;font-size:1.5rem;letter-spacing:.35em;text-align:center;padding:12px;border:1.5px solid #cbd5e1;border-radius:10px;margin:10px 0}
+.err{color:#b91c1c;font-weight:650}.ok{color:#15803d;font-weight:700}.small{font-size:.86rem;color:#64748b;line-height:1.45}
+@media print{button{display:none}body{background:#fff}.card{box-shadow:none;border:0}}
+</style></head><body><main class="card">
+<h1>Conferma registrazione visita</h1><div class="sub">FRIMM Capital Casa Paestum</div>
+<div id="app"><p>Caricamento…</p></div>
+</main><script>
+(function(){
+"use strict";
+var app=document.getElementById('app');
+var frag=new URLSearchParams(location.hash.slice(1));
+var id=frag.get('id')||'', token=frag.get('t')||'', worker=(frag.get('w')||'').replace(/\/+$/,'');
+var rec=null;
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(s){try{return new Date(s).toLocaleString('it-IT')}catch(e){return s||''}}
+async function api(payload){
+  var r=await fetch(worker+'/otp-visita',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  var d=await r.json().catch(function(){return{}});
+  if(!r.ok||!d.ok) throw new Error(d.error||('Errore '+r.status));
+  return d;
+}
+function fail(e){app.innerHTML='<p class="err">'+esc(e.message||e)+'</p><p class="small">Se il problema continua, contatta l’agenzia.</p>'}
+function render(){
+  if(rec.status==='confirmed'){
+    app.innerHTML='<p class="ok">Visita confermata correttamente.</p><div class="box"><b>'+esc(rec.cliente)+'</b><br>'+esc(rec.immobile)+
+      '<br>Data visita: '+esc(rec.dataVisita)+(rec.oraVisita?' ore '+esc(rec.oraVisita):'')+
+      '<br>Confermata il: '+esc(fmt(rec.confirmedAt))+'<br>Email verificata: '+esc(rec.emailMasked)+
+      '<br><span class="small">Hash registro prove: '+esc(rec.evidenceHash||'')+'</span></div>'+
+      '<button onclick="window.print()">Stampa / salva PDF</button>';
+    return;
+  }
+  app.innerHTML='<div class="box"><b>'+esc(rec.cliente)+'</b><br>'+esc(rec.immobile)+
+    '<br>Data visita: '+esc(rec.dataVisita)+(rec.oraVisita?' ore '+esc(rec.oraVisita):'')+
+    (rec.agente?'<br>Agente: '+esc(rec.agente):'')+'<br>Email per il codice: '+esc(rec.emailMasked)+'</div>'+
+    '<p>'+esc(rec.dichiarazione)+'</p>'+
+    '<label class="chk"><input type="checkbox" id="decl"><span>Confermo la dichiarazione sopra riportata.</span></label>'+
+    '<label class="chk"><input type="checkbox" id="privacy"><span>Ho letto l’<a href="privacy.html" target="_blank" rel="noopener">informativa privacy</a> e acconsento al trattamento dei dati per registrare e provare la visita.</span></label>'+
+    '<button id="send">Inviami il codice email</button><div id="step2"></div><p id="msg"></p>'+
+    '<p class="small">Il codice è monouso, scade dopo 10 minuti e consente al massimo 5 tentativi.</p>';
+  document.getElementById('send').onclick=send;
+}
+async function send(){
+  var msg=document.getElementById('msg'); msg.textContent='';
+  if(!document.getElementById('decl').checked||!document.getElementById('privacy').checked){
+    msg.className='err';msg.textContent='Spunta entrambe le caselle per continuare.';return;
+  }
+  var btn=document.getElementById('send');btn.disabled=true;btn.textContent='Invio codice…';
+  try{
+    var d=await api({action:'send',id:id,token:token,acceptDeclaration:true,acceptPrivacy:true});rec=d.record;
+    document.getElementById('step2').innerHTML='<label for="code"><b>Codice ricevuto via email</b></label>'+
+      '<input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">'+
+      '<button id="verify">Conferma visita</button>';
+    btn.textContent='Codice inviato';msg.className='ok';msg.textContent='Controlla la tua email: il codice scade tra 10 minuti.';
+    document.getElementById('verify').onclick=verify;
+    setTimeout(function(){btn.disabled=false;btn.textContent='Invia un nuovo codice'},60000);
+  }catch(e){btn.disabled=false;btn.textContent='Inviami il codice email';msg.className='err';msg.textContent=e.message}
+}
+async function verify(){
+  var msg=document.getElementById('msg'),code=document.getElementById('code').value.replace(/\D/g,'');
+  var btn=document.getElementById('verify');btn.disabled=true;
+  try{var d=await api({action:'verify',id:id,token:token,code:code});rec=d.record;render();}
+  catch(e){btn.disabled=false;msg.className='err';msg.textContent=e.message}
+}
+if(!id||!token||!/^https:\/\//.test(worker)){fail(new Error('Link incompleto o non valido.'));return;}
+api({action:'get',id:id,token:token}).then(function(d){rec=d.record;render()}).catch(fail);
+})();
+</script></body></html>
