@@ -5174,3 +5174,344 @@ window.__ceInternals = {
     .observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
   console.info('[v230] Immobili e Clienti originali ripristinate');
 })();
+
+/* ═══ v231: Richieste/match, Pratiche/scadenze, Bilancio/spese, Lead web ═══
+   Solo queste sezioni. Dashboard, Immobili e Clienti non vengono toccate:
+   nessuna grafica, nessun pannello, nessuna etichetta in quelle sezioni.
+   Dati reali non modificati dalla patch: azioni solo su click utente
+   (chiamata/WhatsApp/copia/apertura form esistente/selezione checklist). */
+(function(){
+  if(window.__v231Patch) return; window.__v231Patch=true;
+  var LOG='[v231]';
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function Dd(){return window.D||{};}
+  function arr(k){var v=Dd()[k];return Array.isArray(v)?v:[];}
+  function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+  function digits(t){return String(t||'').replace(/\D/g,'');}
+  function tel9(t){var x=digits(t);return x.length<6?'':x.slice(-9);}
+  function d10(x){if(!x)return '';var s=String(x).slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';}
+  function oggiD(){var d=new Date();d.setHours(0,0,0,0);return d;}
+  function giorni(a){var s=d10(a);if(!s)return null;return Math.round((Date.parse(s)-oggiD().getTime())/86400000);}
+  function fmtD(s){s=d10(s);return s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'—';}
+  function eur(n){n=Number(n)||0;return '€ '+n.toLocaleString('it-IT',{maximumFractionDigits:2});}
+  function toast(m,c){try{window.showToast&&window.showToast(m,'',c||'#15803D');}catch(e){}}
+  function copyText(t){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast('Testo copiato');});else window.prompt('Copia il messaggio',t);}
+  function waNum(t){var n=digits(t);if(n.length===10)n='39'+n;return n;}
+  function style(){
+    if(document.getElementById('v231-style'))return;
+    var st=document.createElement('style');st.id='v231-style';
+    st.textContent=[
+      '.v231{font-family:inherit;margin:0 0 8px;padding:9px 11px;border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text);font-size:.86rem}',
+      '.v231 h3{margin:0;font-size:.95rem;line-height:1.2}.v231 .sub{color:var(--text3);font-size:.78rem;margin:2px 0 7px;line-height:1.3}',
+      '.v231-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}',
+      '.v231-tools input,.v231-tools select{min-height:32px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.83rem;max-width:100%}',
+      '.v231-kpis{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.v231-kpi{border:1px solid var(--border);border-radius:999px;padding:2px 9px;background:var(--bg);font-size:.76rem;font-weight:700}',
+      '.v231-row{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--border)}',
+      '.v231-row .main{flex:1;min-width:210px;line-height:1.3}.v231 .meta{display:block;color:var(--text3);font-size:.76rem;line-height:1.35}',
+      '.v231-badge{font-size:.7rem;font-weight:800;border:1px solid var(--border);border-radius:999px;padding:1px 7px;white-space:nowrap;background:var(--bg)}',
+      '.v231 .bad{color:#B91C1C}.v231 .warn{color:#B45309}.v231 .ok{color:#15803D}',
+      '.v231-match{margin:3px 0 0 10px;padding-left:8px;border-left:3px solid var(--border);font-size:.8rem;line-height:1.35}',
+      '.v231-empty{border:1px dashed var(--border);border-radius:8px;padding:9px;color:var(--text3);background:var(--bg)}',
+      '@media(max-width:640px){.v231{padding:8px}.v231-row .main{min-width:150px}.v231-tools>*{flex:1 1 auto}.v231-match{margin-left:2px}}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+  function guardProtected(){
+    document.querySelectorAll('#sec-dashboard .v231,#sec-immobili .v231,#sec-clienti .v231,#sec-scheda-immobile .v231,#sec-scheda-cliente .v231')
+      .forEach(function(el){el.remove();});
+  }
+  function mount(secId,id,html,afterEl){
+    var sec=document.getElementById(secId);if(!sec)return null;
+    style();
+    var old=document.getElementById(id);
+    if(old){if(old.innerHTML!==html)old.innerHTML=html;return old;}
+    var div=document.createElement('div');div.id=id;div.className='v231';div.innerHTML=html;
+    if(afterEl&&afterEl.parentNode)afterEl.parentNode.insertBefore(div,afterEl.nextSibling);
+    else sec.insertBefore(div,sec.firstChild);
+    return div;
+  }
+
+  /* ── 1) Richieste: match spiegabile + azioni ── */
+  var req={q:'',min:'0',sort:'match'};
+  window.__v231Req=function(k,v){req[k]=v;richieste(true);};
+  function immAttivi(){
+    return arr('immobili').map(function(im,i){return {im:im,i:i};}).filter(function(x){
+      var im=x.im;if(!im||im.eliminata)return false;
+      var st='';try{st=window.statoImmobileEff?String(window.statoImmobileEff(im,x.i)).toLowerCase():String(im.stato||'').toLowerCase();}catch(e){st=String(im.stato||'').toLowerCase();}
+      return st==='attivo'||st==='proposta';
+    });
+  }
+  function scoreMatch(r,im){
+    var score=0,plus=[],minus=[],prezzo=Number(im.prezzo)||0;
+    function add(p,label){score+=p;if(p>0)plus.push(label+' +'+p);else minus.push(label+' '+p);}
+    if(r.comune){if(norm(im.comune)===norm(r.comune))add(30,'comune');else add(-25,'comune diverso');}
+    if(r.zone){var z=norm(r.zone).split(' ')[0];if(z&&norm((im.zona||'')+' '+(im.indirizzo||'')).indexOf(z)>=0)add(18,'zona');else add(-8,'zona da verificare');}
+    if(r.tipo){var t=norm(r.tipo).split(' ')[0];if(t&&norm(im.tipo).indexOf(t)>=0)add(18,'tipo');else add(-10,'tipo diverso');}
+    if(prezzo&&r.bmax){if(prezzo<=Number(r.bmax))add(20,'nel budget');else if(prezzo<=Number(r.bmax)*1.1)add(8,'budget +10%');else add(-20,'sopra budget');}
+    if(prezzo&&r.bmin&&prezzo<Number(r.bmin)*0.8)add(-5,'molto sotto budget minimo');
+    var mq=Number(im.mq||im.superficie)||0;
+    if(r.mq){if(mq>=Number(r.mq))add(8,'mq sufficienti');else if(mq)add(-10,'mq sotto richiesta');}
+    if(r.mqmax&&mq>Number(r.mqmax))add(-6,'mq sopra massimo');
+    var cam=Number(im.camere||im.locali)||0;
+    if(r.cam){if(cam>=Number(r.cam))add(6,'camere/locali');else if(cam)add(-8,'camere/locali insufficienti');}
+    [['box','box'],['terrazzo','terrazzo'],['giardino','giardino'],['ascensore','ascensore']].forEach(function(x){
+      if(r[x[0]]){if(im[x[0]])add(4,x[1]);else add(-6,'senza '+x[1]);}
+    });
+    return {im:im,score:Math.max(0,Math.min(100,score)),plus:plus,minus:minus};
+  }
+  function matches(r){return immAttivi().map(function(x){return scoreMatch(r,x.im);}).filter(function(m){return m.score>=Number(req.min||0)&&m.score>0;}).sort(function(a,b){return b.score-a.score;});}
+  function lastContact(r){return d10(r.ultimoContatto||r.dataUltimoContatto||r.dataFollowup||r.data);}
+  function reqOpen(r){if(!r||r.eliminata||r.archiviata||r.archiviato)return false;return ['chiusa','archiviata','annullata','vendita','conclusa'].indexOf(norm(r.stato))<0;}
+  function proposalText(r,ms){
+    var nome=String(r.nome||r.cliente||'').split(' ')[0];
+    var lines=ms.slice(0,3).map(function(m,i){var im=m.im;return (i+1)+') '+(im.tipo||'Immobile')+' '+(im.comune||'')+(im.zona?' · '+im.zona:'')+(im.mq||im.superficie?' · '+(im.mq||im.superficie)+' m²':'')+' · '+eur(im.prezzo);});
+    return 'Buongiorno'+(nome?' '+nome:'')+', sono Vincenzo Carnicelli di Frimm Capital Casa Paestum. In base alla sua richiesta ho selezionato queste opportunità:\n'+lines.join('\n')+'\nVuole che le invii i dettagli o fissiamo una visita? Quando le è più comodo?';
+  }
+  window.__v231ReqAction=function(idx,mode){
+    var r=arr('richieste')[idx];if(!r)return;var ms=matches(r);
+    if(mode==='copy'){copyText(proposalText(r,ms));return;}
+    if(mode==='wa'){var n=waNum(r.tel||r.telefono);if(n)window.open('https://wa.me/'+n+'?text='+encodeURIComponent(proposalText(r,ms)),'_blank');else toast('Telefono mancante','#DC2626');}
+  };
+  function richieste(force){
+    var sec=document.getElementById('sec-richieste');if(!sec)return;
+    var old225=document.getElementById('v225-richieste');if(old225)old225.style.display='none';
+    var all=arr('richieste').map(function(r,i){return {r:r,i:i,ms:reqOpen(r)?matches(r):[]};}).filter(function(x){return reqOpen(x.r);});
+    var list=all.filter(function(x){
+      var r=x.r;if(req.q&&norm([r.nome,r.cliente,r.tipo,r.comune,r.zone,r.fonte].join(' ')).indexOf(norm(req.q))<0)return false;
+      return true;
+    });
+    list.sort(function(a,b){
+      if(req.sort==='contatto')return String(lastContact(a.r)||'').localeCompare(String(lastContact(b.r)||''));
+      if(req.sort==='budget')return (Number(b.r.bmax)||0)-(Number(a.r.bmax)||0);
+      return ((b.ms[0]||{}).score||0)-((a.ms[0]||{}).score||0);
+    });
+    var conMatch=all.filter(function(x){return x.ms.length;}).length;
+    var html='<h3>Richieste · match spiegabile e azioni</h3><div class="sub">Punteggio trasparente: vedi perché un immobile entra o perde punti. Verifica sempre scheda, prezzo e disponibilità prima di proporlo.</div>'
+      +'<div class="v231-kpis"><span class="v231-kpi">'+all.length+' richieste aperte</span><span class="v231-kpi">'+conMatch+' con match</span><span class="v231-kpi">'+immAttivi().length+' immobili attivi/proposta</span></div>'
+      +'<div class="v231-tools"><input placeholder="Cerca cliente, zona, tipo, fonte" value="'+esc(req.q)+'" oninput="__v231Req(\'q\',this.value)" aria-label="Cerca richieste">'
+      +'<select onchange="__v231Req(\'min\',this.value)" aria-label="Punteggio minimo"><option value="0"'+(req.min==='0'?' selected':'')+'>Match da 1</option><option value="50"'+(req.min==='50'?' selected':'')+'>Match 50+</option><option value="70"'+(req.min==='70'?' selected':'')+'>Match 70+</option></select>'
+      +'<select onchange="__v231Req(\'sort\',this.value)" aria-label="Ordina richieste"><option value="match"'+(req.sort==='match'?' selected':'')+'>Ordina: miglior match</option><option value="contatto"'+(req.sort==='contatto'?' selected':'')+'>Ordina: contatto più vecchio</option><option value="budget"'+(req.sort==='budget'?' selected':'')+'>Ordina: budget</option></select></div>'
+      +(list.length?list.slice(0,20).map(function(x){
+          var r=x.r,tel=r.tel||r.telefono||'';
+          return '<div class="v231-row"><span class="main"><b>'+esc(r.nome||r.cliente||'(senza nome)')+'</b> · '+esc([r.tipo,r.comune,r.zone].filter(Boolean).join(' · ')||'richiesta')
+            +'<span class="meta">Budget '+(r.bmax?eur(r.bmax):'n.d.')+' · fonte '+esc(r.fonte||'n.d.')+' · ultimo contatto '+fmtD(lastContact(r))+(r.urg?' · urgenza '+esc(r.urg):'')+'</span>'
+            +(x.ms.length?x.ms.slice(0,3).map(function(m){var im=m.im;return '<span class="v231-match"><b>'+m.score+'/100</b> '+(im.ref?'Ref.'+esc(im.ref)+' ':'')+esc(im.tipo||'Immobile')+' '+esc(im.comune||'')+(im.zona?' · '+esc(im.zona):'')+' · '+eur(im.prezzo)
+              +'<span class="meta"><span class="ok">'+esc(m.plus.join(', ')||'nessun punto forte')+'</span>'+(m.minus.length?' · <span class="warn">'+esc(m.minus.join(', '))+'</span>':'')+'</span></span>';}).join('')
+              :'<span class="meta warn">Nessun match con questi criteri: allarga budget/zona o cerca fuori portafoglio.</span>')
+            +'</span><span class="v231-badge">'+x.ms.length+' match</span>'
+            +(tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(digits(tel))+'">Chiama</a>':'')
+            +(x.ms.length?'<button class="btn btn-outline btn-sm" onclick="__v231ReqAction('+x.i+',\'copy\')">Copia proposta</button>'
+              +(tel?'<button class="btn btn-primary btn-sm" onclick="__v231ReqAction('+x.i+',\'wa\')">WhatsApp proposta</button>':''):'')
+            +'</div>';
+        }).join(''):'<div class="v231-empty"><b>Nessuna richiesta</b> con questi filtri.</div>');
+    mount('sec-richieste','v231-richieste',html,old225);
+  }
+
+  /* ── 2) Pratiche: scadenze, urgenza, prossima azione ── */
+  var prat={q:'',mode:'urgenti'};
+  window.__v231PratFilter=function(k,v){prat[k]=v;pratiche(true);};
+  window.__v231PratCheck=function(i){if(window.__v227Prat)window.__v227Prat(String(i));var el=document.getElementById('v227-pratiche');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});};
+  function pratOpen(p){if(!p||p.eliminata||p.archiviato)return false;return ['chiusa','archiviata','annullata','conclusa'].indexOf(norm(p.stato))<0;}
+  function pratInfo(p){
+    var dates=[
+      ['Scadenza proposta',p.scadProp],['Compromesso',p.dcompromesso||p.dataPreliminare],
+      ['Rogito',p.drogito||p.dataRogito],['Prossima azione',p.prossimaAzioneData||p.dataFollowup||p.followup]
+    ].map(function(x){return {label:x[0],date:d10(x[1]),days:giorni(x[1])};}).filter(function(x){return x.date;})
+     .sort(function(a,b){return a.days-b.days;});
+    var next=dates[0]||null,azione=p.prossimaAzione||'';
+    if(!azione){
+      if(norm(p.stato)==='proposta'&&norm(p.esitoProp)!=='accettata')azione='Verificare accettazione proposta';
+      else if(!d10(p.drogito||p.dataRogito))azione='Fissare data rogito';
+      else if(!p.notaio)azione='Indicare/confermare notaio';
+      else if(!(p.dcompromesso||p.dataPreliminare))azione='Verificare compromesso/preliminare';
+      else azione='Aggiornare prossima azione';
+    }
+    var urgency=!next?2:(next.days<0?0:(next.days<=7?1:(next.days<=30?2:3)));
+    return {dates:dates,next:next,azione:azione,urgency:urgency};
+  }
+  function pratiche(force){
+    var sec=document.getElementById('sec-pratiche');if(!sec)return;
+    var all=arr('pratiche').map(function(p,i){return {p:p,i:i,info:pratInfo(p)};}).filter(function(x){return pratOpen(x.p);});
+    var list=all.filter(function(x){
+      if(prat.mode==='urgenti'&&x.info.urgency>2)return false;
+      if(prat.q&&norm([x.p.acquirente,x.p.venditore,x.p.descr,x.p.stato,x.p.notaio].join(' ')).indexOf(norm(prat.q))<0)return false;
+      return true;
+    }).sort(function(a,b){return a.info.urgency-b.info.urgency||(((a.info.next||{}).days==null?9999:a.info.next.days)-((b.info.next||{}).days==null?9999:b.info.next.days));});
+    var scadute=all.filter(function(x){return x.info.next&&x.info.next.days<0;}).length;
+    var settimana=all.filter(function(x){return x.info.next&&x.info.next.days>=0&&x.info.next.days<=7;}).length;
+    var senzaData=all.filter(function(x){return !x.info.next;}).length;
+    var html='<h3>Pratiche · scadenze e prossima azione</h3><div class="sub">Ordine per urgenza reale. La checklist compromesso/rogito resta sotto: usa “Checklist” per aprirla sulla pratica giusta.</div>'
+      +'<div class="v231-kpis"><span class="v231-kpi bad">'+scadute+' scadute</span><span class="v231-kpi warn">'+settimana+' entro 7 giorni</span><span class="v231-kpi">'+senzaData+' senza scadenza</span><span class="v231-kpi">'+all.length+' aperte</span></div>'
+      +'<div class="v231-tools"><input placeholder="Cerca acquirente, venditore, notaio" value="'+esc(prat.q)+'" oninput="__v231PratFilter(\'q\',this.value)" aria-label="Cerca pratiche">'
+      +'<select onchange="__v231PratFilter(\'mode\',this.value)" aria-label="Filtro urgenza pratiche"><option value="urgenti"'+(prat.mode==='urgenti'?' selected':'')+'>Urgenti / entro 30 giorni / senza data</option><option value="tutte"'+(prat.mode==='tutte'?' selected':'')+'>Tutte le aperte</option></select></div>'
+      +(list.length?list.slice(0,25).map(function(x){
+          var p=x.p,n=x.info.next,tel=p.telAcq||p.telefono||p.telVend||'';
+          var badge=!n?'<span class="v231-badge warn">senza scadenza</span>':(n.days<0?'<span class="v231-badge bad">scaduta da '+Math.abs(n.days)+'g</span>':(n.days===0?'<span class="v231-badge bad">oggi</span>':'<span class="v231-badge '+(n.days<=7?'warn':'ok')+'">tra '+n.days+'g</span>'));
+          return '<div class="v231-row"><span class="main"><b>'+esc(p.acquirente||p.venditore||p.descr||p.nome||'Pratica')+'</b> · '+esc(p.stato||'stato n.d.')
+            +'<span class="meta">'+(n?esc(n.label)+' '+fmtD(n.date):'Nessuna data chiave')+(p.notaio?' · notaio '+esc(p.notaio):' · notaio da indicare')+'</span>'
+            +'<span class="meta"><b>Prossima azione:</b> '+esc(x.info.azione)+'</span></span>'+badge
+            +'<button class="btn btn-outline btn-sm" onclick="__v231PratCheck('+x.i+')">Checklist</button>'
+            +(tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(digits(tel))+'">Chiama</a>':'')+'</div>';
+        }).join(''):'<div class="v231-empty"><b>Nessuna pratica</b> con questi filtri.</div>');
+    var check=document.getElementById('v227-pratiche');
+    var panel=mount('sec-pratiche','v231-pratiche',html,null);
+    if(panel&&check&&panel.nextSibling!==check)sec.insertBefore(panel,check);
+  }
+
+  /* ── 3) Bilancio: ricerca, filtri, totali filtrati, form chiaro ── */
+  var bil={q:'',ambito:'tutti',stato:'tutti',cat:'tutte'};
+  window.__v231Bil=function(k,v){bil[k]=v;bilancio(true);};
+  function ce(){return window.__ceInternals||{};}
+  function ambitoVoce(v){
+    if(v&&v.ambito)return v.ambito;
+    if(v&&v.categoriaSpesa)return v.categoriaSpesa==='personali'?'personale':'agenzia';
+    if(/personali|salute|casa|viaggi/i.test(String((v&&v.sezione)||'')))return 'personale';
+    return 'personale';
+  }
+  function bilancio(force){
+    var wrap=document.getElementById('ce-wrap');if(!wrap)return;
+    var CE=ce(),anno=CE.annoSel?CE.annoSel():new Date().getFullYear();
+    var sezioni={};try{(CE.sezioni?CE.sezioni():[]).forEach(function(s){sezioni[s.id]=s;});}catch(e){}
+    var voci=[];try{voci=(CE.vociAnno?CE.vociAnno(anno):arr('ceVoci').filter(function(v){return v&&+v.anno===+anno;}));}catch(e){}
+    voci=voci.filter(function(v){return v&&!v.eliminata;});
+    var cats=[];voci.forEach(function(v){var c=v.categoriaSpesa||(sezioni[v.sezione]&&sezioni[v.sezione].nome)||v.sezione||'altro';if(cats.indexOf(c)<0)cats.push(c);});
+    var list=voci.filter(function(v){
+      var cat=v.categoriaSpesa||(sezioni[v.sezione]&&sezioni[v.sezione].nome)||v.sezione||'altro';
+      if(bil.ambito!=='tutti'&&ambitoVoce(v)!==bil.ambito)return false;
+      if(bil.stato!=='tutti'&&(v.natura||'effettivo')!==bil.stato)return false;
+      if(bil.cat!=='tutte'&&cat!==bil.cat)return false;
+      if(bil.q&&norm([v.etichetta,cat,v.sezione,v.data,v.importo].join(' ')).indexOf(norm(bil.q))<0)return false;
+      return true;
+    }).sort(function(a,b){return String(b.data||'').localeCompare(String(a.data||''));});
+    var ent=0,usc=0;
+    list.forEach(function(v){var lato=(sezioni[v.sezione]&&sezioni[v.sezione].lato)||'uscite';var imp=Math.abs(Number(v.importo)||0);if(lato==='entrate')ent+=imp;else usc+=imp;});
+    var html='<h3>Bilancio · cerca e filtra le voci '+esc(anno)+'</h3><div class="sub">Totali sotto calcolati solo sulle voci filtrate inserite a mano. Costi fissi e calcoli completi restano nel riepilogo sopra.</div>'
+      +'<div class="v231-kpis"><span class="v231-kpi">'+list.length+' voci</span><span class="v231-kpi ok">Entrate '+eur(ent)+'</span><span class="v231-kpi bad">Uscite '+eur(usc)+'</span><span class="v231-kpi">Saldo filtrato '+eur(ent-usc)+'</span></div>'
+      +'<div class="v231-tools"><input placeholder="Cerca descrizione, categoria, importo" value="'+esc(bil.q)+'" oninput="__v231Bil(\'q\',this.value)" aria-label="Cerca voci bilancio">'
+      +'<select onchange="__v231Bil(\'ambito\',this.value)" aria-label="Ambito voci"><option value="tutti"'+(bil.ambito==='tutti'?' selected':'')+'>Agenzia + Personale</option><option value="agenzia"'+(bil.ambito==='agenzia'?' selected':'')+'>Solo Agenzia</option><option value="personale"'+(bil.ambito==='personale'?' selected':'')+'>Solo Personale</option></select>'
+      +'<select onchange="__v231Bil(\'stato\',this.value)" aria-label="Stato voci"><option value="tutti"'+(bil.stato==='tutti'?' selected':'')+'>Registrate + previste</option><option value="effettivo"'+(bil.stato==='effettivo'?' selected':'')+'>Già registrate</option><option value="previsto"'+(bil.stato==='previsto'?' selected':'')+'>Previste</option></select>'
+      +'<select onchange="__v231Bil(\'cat\',this.value)" aria-label="Categoria voci"><option value="tutte">Tutte le categorie</option>'+cats.sort().map(function(c){return '<option value="'+esc(c)+'"'+(bil.cat===c?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select></div>'
+      +(list.length?list.slice(0,30).map(function(v){
+          var lato=(sezioni[v.sezione]&&sezioni[v.sezione].lato)||'uscite';
+          var cat=v.categoriaSpesa||(sezioni[v.sezione]&&sezioni[v.sezione].nome)||v.sezione||'altro';
+          return '<div class="v231-row"><span class="main"><b>'+esc(v.etichetta||'(senza descrizione)')+'</b> · '+(lato==='entrate'?'+':'−')+eur(Math.abs(Number(v.importo)||0))
+            +'<span class="meta">'+fmtD(v.data)+' · '+esc(cat)+' · '+(ambitoVoce(v)==='agenzia'?'Agenzia':'Personale')+' · '+(v.natura==='previsto'?'Prevista':'Già registrata')+(v.ricorrenza&&v.ricorrenza!=='unica'?' · '+esc(v.ricorrenza):'')+'</span></span>'
+            +(v.id?'<button class="btn btn-outline btn-sm" onclick="_ceModificaVoce(\''+esc(v.id)+'\')">Modifica</button>':'')+'</div>';
+        }).join(''):'<div class="v231-empty"><b>Nessuna voce</b> con questi filtri per il '+esc(anno)+'.</div>');
+    var anchor=document.getElementById('ce-separato');
+    var old=document.getElementById('v231-bilancio');
+    if(old){if(old.innerHTML!==html)old.innerHTML=html;}
+    else{
+      style();var div=document.createElement('div');div.id='v231-bilancio';div.className='v231';div.innerHTML=html;
+      if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(div,anchor.nextSibling);
+      else wrap.insertBefore(div,wrap.firstChild);
+    }
+    formHint();
+  }
+  function formHint(){
+    var et=document.getElementById('ce-f-et');if(!et)return;
+    var imp=document.getElementById('ce-f-imp'),data=document.getElementById('ce-f-data');
+    var grid=et.parentNode&&et.parentNode.parentNode,outer=grid&&grid.parentNode;if(!outer)return;
+    var hint=document.getElementById('v231-form-hint');
+    if(!hint){hint=document.createElement('div');hint.id='v231-form-hint';hint.className='v231';hint.style.margin='7px 0 0';outer.appendChild(hint);}
+    function render(){
+      var missing=[];
+      if(!String(et.value||'').trim())missing.push('descrizione');
+      if(!(Number(String((imp||{}).value||'').replace(',','.'))>0))missing.push('importo maggiore di zero');
+      if(data&&!data.value)missing.push('data');
+      var dup=false;
+      try{var CE=ce();var voci=CE.voci?CE.voci():arr('ceVoci');
+        dup=voci.some(function(v){return v&&!v.eliminata&&norm(v.etichetta)===norm(et.value)&&Math.abs(Number(v.importo)||0)===Math.abs(Number(String((imp||{}).value||'').replace(',','.'))||0)&&String(v.data||'').slice(0,10)===String((data||{}).value||'');});
+      }catch(e){}
+      hint.innerHTML='<b>Controllo prima di salvare:</b> '+(missing.length?'<span class="warn">manca '+esc(missing.join(', '))+'</span>':'<span class="ok">campi essenziali completi</span>')
+        +(dup?' · <span class="bad">possibile doppione: stessa descrizione, importo e data già presenti</span>':'')
+        +'<span class="meta">Ambito, categoria e ricorrenza devono dire di chi è la spesa e se si ripete.</span>';
+    }
+    [et,imp,data].forEach(function(el){if(el&&!el.dataset.v231Hint){el.dataset.v231Hint='1';el.addEventListener('input',render);el.addEventListener('change',render);}});
+    render();
+  }
+
+  /* ── 4) Lead web: validazione import, dedup, SLA, template ── */
+  var leadUi={sel:'',tpl:'info',filter:'tutti'};
+  window.__v231Lead=function(k,v){leadUi[k]=v;lead(true);};
+  function openLeads(){return arr('leadsWeb').filter(function(l){return l&&!l.convertedTo&&['convertito','chiuso','scartato'].indexOf(l.stato)<0;});}
+  function leadAgeH(l){var t=Date.parse(l.updatedAt||l.data||'');return isNaN(t)?9999:Math.max(0,(Date.now()-t)/36e5);}
+  function leadTemplate(l,kind){
+    var nome=String(l.nome||'').split(' ')[0],imm=l.immobile_titolo||l.immobile||'';
+    var base='Buongiorno'+(nome?' '+nome:'')+', sono Vincenzo Carnicelli di Frimm Capital Casa Paestum. ';
+    if(kind==='visita')return base+'Ho ricevuto la sua richiesta'+(imm?' per '+imm:'')+'. Se vuole, organizziamo una visita: quando le è più comodo? Grazie.';
+    if(kind==='ricontatto')return base+'La ricontatto per la sua richiesta'+(imm?' su '+imm:'')+'. Ha ancora interesse o sta cercando qualcosa di diverso per zona e budget? Così le propongo solo soluzioni adatte. Grazie.';
+    return base+'Ho ricevuto la sua richiesta'+(imm?' per '+imm:'')+'. La richiamo volentieri per darle tutte le informazioni. Quando le è più comodo essere ricontattato? Grazie.';
+  }
+  window.__v231LeadAction=function(mode){
+    var l=openLeads().filter(function(x){return String(x.id)===String(leadUi.sel);})[0]||openLeads()[0];if(!l){toast('Nessun lead aperto','#DC2626');return;}
+    var t=leadTemplate(l,leadUi.tpl);
+    if(mode==='copy')copyText(t);
+    if(mode==='wa'){var n=waNum(l.tel||l.telefono);if(n)window.open('https://wa.me/'+n+'?text='+encodeURIComponent(t),'_blank');else toast('Telefono mancante: usa copia/email','#DC2626');}
+  };
+  function importQuality(){
+    var ta=document.getElementById('lw-import-testo');
+    if(!ta||!String(ta.value||'').trim())return '<span class="meta">Incolla testo/file sopra: qui vedi subito validi, senza contatto e doppioni prima di importare.</span>';
+    var lista=[];try{lista=window.__leadParseAssistito?window.__leadParseAssistito(ta.value):[];}catch(e){}
+    if(!lista.length)return '<span class="bad"><b>Nessun lead riconosciuto.</b></span> <span class="meta">Servono almeno nome e telefono oppure email; controlla intestazioni CSV o etichette Telefono/Email.</span>';
+    var seen={},dupBatch=0,senzaContatto=0,senzaNome=0,senzaFonte=0,dupEsistenti=0;
+    var esistenti=openLeads();
+    lista.forEach(function(x){
+      var k=tel9(x.tel)||norm(x.email);
+      if(k&&seen[k])dupBatch++;if(k)seen[k]=1;
+      if(!x.tel&&!x.email)senzaContatto++;
+      if(!x.nome)senzaNome++;
+      if(!x.fonte)senzaFonte++;
+      if(esistenti.some(function(l){return (tel9(x.tel)&&tel9(l.tel||l.telefono)===tel9(x.tel))||(x.email&&norm(l.email)===norm(x.email));}))dupEsistenti++;
+    });
+    var validi=lista.length-senzaContatto-dupBatch-dupEsistenti;
+    return '<div class="v231-kpis"><span class="v231-kpi">'+lista.length+' riconosciuti</span><span class="v231-kpi ok">'+Math.max(0,validi)+' importabili</span>'
+      +'<span class="v231-kpi '+(senzaContatto?'bad':'')+'">'+senzaContatto+' senza contatto</span><span class="v231-kpi '+(dupBatch+dupEsistenti?'warn':'')+'">'+(dupBatch+dupEsistenti)+' doppioni</span>'
+      +'<span class="v231-kpi">'+senzaNome+' senza nome</span><span class="v231-kpi">'+senzaFonte+' senza fonte</span></div>'
+      +'<span class="meta">Importa solo dopo anteprima: doppioni telefono/email e lead senza contatto vengono saltati dal sistema esistente.</span>';
+  }
+  function lead(force){
+    var sec=document.getElementById('sec-lead-web');if(!sec)return;
+    var leads=openLeads().sort(function(a,b){return leadAgeH(b)-leadAgeH(a);});
+    if(!leadUi.sel||!leads.some(function(l){return String(l.id)===String(leadUi.sel);}))leadUi.sel=leads.length?String(leads[0].id):'';
+    var scaduti=leads.filter(function(l){return l.stato==='nuovo'&&leadAgeH(l)>4;}).length;
+    var oggiL=leads.filter(function(l){return leadAgeH(l)<24;}).length;
+    var senzaTel=leads.filter(function(l){return !(l.tel||l.telefono);}).length;
+    var html='<h3>Lead web · qualità import, SLA e template</h3><div class="sub">Controllo prima dell’import e risposta rapida senza inventare dati. Conversione cliente+richiesta resta nel pannello sopra.</div>'
+      +'<div class="v231-kpis"><span class="v231-kpi">'+leads.length+' aperti</span><span class="v231-kpi '+(scaduti?'bad':'ok')+'">'+scaduti+' SLA 4h scaduti</span><span class="v231-kpi">'+oggiL+' ultime 24h</span><span class="v231-kpi">'+senzaTel+' senza telefono</span></div>'
+      +'<div id="v231-lead-quality">'+importQuality()+'</div>'
+      +(leads.length?'<div class="v231-tools"><select onchange="__v231Lead(\'sel\',this.value)" aria-label="Lead per template">'
+        +leads.slice(0,50).map(function(l){return '<option value="'+esc(l.id)+'"'+(String(l.id)===String(leadUi.sel)?' selected':'')+'>'+esc(l.nome||l.email||l.tel||'Lead')+' · '+Math.floor(leadAgeH(l))+'h'+(l.fonte?' · '+esc(l.fonte):'')+'</option>';}).join('')+'</select>'
+        +'<select onchange="__v231Lead(\'tpl\',this.value)" aria-label="Tipo template lead"><option value="info"'+(leadUi.tpl==='info'?' selected':'')+'>Prima risposta info</option><option value="visita"'+(leadUi.tpl==='visita'?' selected':'')+'>Proposta visita</option><option value="ricontatto"'+(leadUi.tpl==='ricontatto'?' selected':'')+'>Ricontatto / alternative</option></select>'
+        +'<button class="btn btn-outline btn-sm" onclick="__v231LeadAction(\'copy\')">Copia template</button><button class="btn btn-primary btn-sm" onclick="__v231LeadAction(\'wa\')">WhatsApp template</button></div>'
+        +'<div class="v231-empty">'+esc(leadTemplate(leads.filter(function(l){return String(l.id)===String(leadUi.sel);})[0]||leads[0],leadUi.tpl))+'</div>'
+        :'<div class="v231-empty"><b>Nessun lead aperto.</b> Importa da testo/CSV/JSON sopra oppure attendi nuovi contatti dai canali collegati.</div>');
+    var anchor=document.getElementById('lw-assistito');
+    mount('sec-lead-web','v231-lead',html,anchor);
+    var ta=document.getElementById('lw-import-testo');
+    if(ta&&!ta.dataset.v231Quality){ta.dataset.v231Quality='1';ta.addEventListener('input',function(){var q=document.getElementById('v231-lead-quality');if(q)q.innerHTML=importQuality();});}
+  }
+
+  var scheduled=false,applying=false;
+  function apply(){
+    if(scheduled||applying)return;scheduled=true;
+    setTimeout(function(){
+      scheduled=false;applying=true;
+      try{guardProtected();richieste(false);pratiche(false);bilancio(false);lead(false);guardProtected();}
+      catch(e){console.warn(LOG,e);}
+      applying=false;
+    },180);
+  }
+  apply();
+  var tries=0,timer=setInterval(function(){apply();if(++tries>=40)clearInterval(timer);},1500);
+  try{new MutationObserver(function(muts){
+    if(applying)return;
+    var relevant=muts.some(function(m){
+      var t=m.target;
+      if(t&&t.closest&&t.closest('.v231,#v225-richieste'))return false;
+      return !!(t&&t.closest&&t.closest('#sec-richieste,#sec-pratiche,#sec-lead-web,#ce-wrap'));
+    });
+    if(relevant)apply();
+  }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  console.info(LOG,'patch attiva v231');
+})();
