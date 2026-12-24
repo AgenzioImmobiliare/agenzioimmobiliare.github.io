@@ -6900,3 +6900,465 @@ window.__ceInternals = {
   (document.head||document.documentElement).appendChild(style);
   console.info('[v239] Spazi compatti: collisione .main corretta in Backup e sezioni modificate');
 })();
+
+/* v240 Gobbo immobile: copione da scheda, registrazione robusta mobile.
+   Override di mobApriGobbo (index.html) senza toccare Dashboard/Immobili/Clienti. */
+(function(){
+  if(window.__v240GobboPatch) return; window.__v240GobboPatch=true;
+  var LS='v240-gobbo-bozza', IDB='v240-gobbo', STORE='clip';
+  var S=null; /* stato sessione */
+
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+  function slug(s){return norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'immobile';}
+  function num(v){var n=parseFloat(String(v==null?'':v).replace(/\./g,'').replace(',','.'));return isFinite(n)&&n>0?n:0;}
+  function txt(v){var s=String(v==null?'':v).trim();return /^(no|assente|nessuno|nessuna|-|\/)$/i.test(s)?'':s;}
+  function si(v){return /^(si|sì|yes|true|1|presente)$/i.test(String(v==null?'':v).trim())||v===true;}
+  function toast(m){try{if(typeof window.mobToast==='function')window.mobToast(m);else if(typeof window.showToast==='function')window.showToast(m);}catch(e){}}
+
+  function statoEff(im,i){
+    try{if(typeof window.statoImmobileEff==='function')return String(window.statoImmobileEff(im,i)||'').toLowerCase();}catch(e){}
+    return String((im&&im.stato)||'').toLowerCase();
+  }
+  function attivi(){
+    var D=window.D||{}, out=[];
+    (Array.isArray(D.immobili)?D.immobili:[]).forEach(function(im,i){
+      if(!im||im.eliminato||im.eliminata||im.archiviato) return;
+      var st=statoEff(im,i);
+      if(['venduto','archiviato','affittato','chiuso','non attivo'].indexOf(st)>=0) return;
+      out.push({im:im,idx:i,uuid:String(im.uuid||('idx:'+i)),stato:st||'attivo'});
+    });
+    return out;
+  }
+  function label(x){var im=x.im;return [(im.ref?'Ref. '+im.ref:''),im.tipo,im.comune,im.zona].filter(Boolean).join(' · ')||'Immobile';}
+  function zonaSicura(im){
+    var z=txt(im.zona); if(!z) return '';
+    if(/^(via|viale|corso|piazza|strada|contrada|c\.da)\b/i.test(z)) return ''; /* via/civico: fuori dal social */
+    return z.replace(/\s+\d+[a-z]?\s*$/i,'').replace(/€\s*[\d.,]+/g,'').trim();
+  }
+  function pertinenze(im,usati){
+    var p=[];
+    function add(cond,nome,labelU){if(cond){p.push(nome);usati.push(labelU||nome);}}
+    add(!!txt(im.terrazza),'terrazza'+(num(im.terrazza)?' di '+num(im.terrazza)+' metri quadrati':''),'terrazza');
+    add(!!txt(im.giardino),'giardino'+(num(im.giardino)?' di '+num(im.giardino)+' metri quadrati':''),'giardino');
+    add(!!txt(im.garage),'garage'+(num(im.garage)?' di '+num(im.garage)+' metri quadrati':''),'garage');
+    add(si(im.piscina)||!!txt(im.piscina)&&!/^no$/i.test(String(im.piscina)),'piscina');
+    add(si(im.ascensore)||/^si|sì$/i.test(String(im.ascensore||'')),'ascensore');
+    add(si(im.arredato)||/^si|sì$/i.test(String(im.arredato||'')),'venduto arredato','arredato');
+    return p;
+  }
+  /* Copione solo da campi strutturati: prezzo, indirizzo/civico, proprietario,
+     telefono, note e descrizione libera NON entrano mai. */
+  function genera(im,durata){
+    var usati=[],mancanti=[];
+    var tipo=txt(im.tipo)||'immobile'; if(!txt(im.tipo))mancanti.push('tipo');
+    var comune=txt(im.comune); if(comune)usati.push('comune');else mancanti.push('comune');
+    var zona=zonaSicura(im); if(zona)usati.push('zona');else mancanti.push('zona');
+    var mq=num(im.mq||im.superficie); if(mq)usati.push('mq');else mancanti.push('mq');
+    var locali=num(im.locali),camere=num(im.camere),bagni=num(im.bagni);
+    if(locali)usati.push('locali');else mancanti.push('locali');
+    if(camere)usati.push('camere');else mancanti.push('camere');
+    if(bagni)usati.push('bagni');else mancanti.push('bagni');
+    var piano=txt(im.piano); if(piano)usati.push('piano');else mancanti.push('piano');
+    var cond=txt(im.condizioni); if(cond)usati.push('condizioni');
+    var energia=txt(im.energia); if(energia)usati.push('classe energetica');else mancanti.push('classe energetica');
+    var mare=txt(im.mare); if(mare)usati.push('vista/mare');
+    var esp=txt(im.esposizione); if(esp)usati.push('esposizione');
+    var risc=txt(im.riscaldamento); if(risc)usati.push('riscaldamento');
+    var cucina=txt(im.cucina); if(cucina)usati.push('cucina');
+    var anno=num(im.anno); if(anno)usati.push('anno');
+    var distMare=im.distanze?num(im.distanze.mare):0; if(distMare)usati.push('distanza mare');
+    var pert=pertinenze(im,usati);
+    if(!pert.length)mancanti.push('pertinenze (terrazza/giardino/garage)');
+
+    var dove=(comune?(/^[aeiou]/i.test(comune)?' ad ':' a ')+comune:'')+(zona?', zona '+zona:'');
+    var frasi=[];
+    frasi.push('Oggi vi porto a vedere '+( /^(a|e|i|o|u)/i.test(tipo)?'un ':'un ')+tipo.toLowerCase()+dove+'.');
+    var dati=[];
+    if(mq)dati.push(mq+' metri quadrati');
+    if(locali)dati.push(locali+(locali===1?' locale':' locali'));
+    if(camere)dati.push(camere+(camere===1?' camera':' camere'));
+    if(bagni)dati.push(bagni+(bagni===1?' bagno':' bagni'));
+    if(dati.length)frasi.push('Parliamo di '+dati.join(', ')+'.');
+    if(piano)frasi.push('Si trova al piano '+String(piano).toLowerCase()+(pert.indexOf('ascensore')>=0?', con ascensore':'')+'.');
+    if(cucina)frasi.push('La cucina è '+cucina.toLowerCase()+'.');
+    var pertSenzaAsc=pert.filter(function(p){return p!=='ascensore';});
+    if(pertSenzaAsc.length)frasi.push('Tra i punti forti: '+pertSenzaAsc.join(', ')+'.');
+    if(mare)frasi.push(/mare/i.test(mare)?('E poi: '+mare.toLowerCase()+'.'):('Vista: '+mare.toLowerCase()+'.'));
+    if(distMare)frasi.push('Il mare è a circa '+(distMare>=1000?(String(Math.round(distMare/100)/10).replace('.',',')+' chilometri'):(distMare+' metri'))+'.');
+    if(cond)frasi.push('Le condizioni sono '+cond.toLowerCase()+'.');
+    if(energia)frasi.push('Classe energetica '+energia.toUpperCase()+'.');
+    if(esp)frasi.push('Esposizione '+esp.toLowerCase()+'.');
+    if(risc)frasi.push('Riscaldamento '+risc.toLowerCase()+'.');
+    if(anno)frasi.push('Costruzione del '+anno+'.');
+    var cta='Scrivi INFO nei commenti e ti mando prezzo e dettagli in privato.';
+    var target={20:48,35:82,60:138}[durata]||82;
+    var scelte=[frasi[0]],parole=frasi[0].split(/\s+/).length+cta.split(/\s+/).length;
+    for(var i=1;i<frasi.length;i++){
+      var w=frasi[i].split(/\s+/).length;
+      if(parole+w<=target||scelte.length<2){scelte.push(frasi[i]);parole+=w;}
+    }
+    if(durata===60&&parole<105){var extra='Se stai cercando casa'+(comune?(/^[aeiou]/i.test(comune)?' ad ':' a ')+comune:' in questa zona')+', questo è uno di quelli da vedere dal vivo, perché dal video non si capisce tutto.';scelte.push(extra);parole+=extra.split(/\s+/).length;}
+    scelte.push(cta);
+    return {testo:scelte.join('\n'),usati:usati,mancanti:mancanti,parole:parole};
+  }
+  function caption(im){
+    var g=genera(im,35);
+    var righe=g.testo.split('\n').filter(function(r){return r.indexOf('Scrivi INFO')<0;});
+    var tag=['#CaseNelCilento'];
+    if(txt(im.comune))tag.push('#'+slug(im.comune).replace(/-/g,''));
+    tag.push('#Frimm','#Immobiliare');
+    return righe.join(' ')+'\n\nScrivi INFO nei commenti e ti mando prezzo e dettagli in privato.\n'+tag.join(' ');
+  }
+  function nomeFile(im,mime){
+    var ext=/mp4|mov|quicktime/i.test(mime||'')?'mp4':(/webm/i.test(mime||'')?'webm':'mp4');
+    var d=new Date(),p=function(n){return(n<10?'0':'')+n;};
+    return 'gobbo-'+slug((im&&im.ref)||'senza-ref')+'-'+slug((im&&im.comune)||'cilento')+'-'+
+      d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+'.'+ext;
+  }
+
+  /* IndexedDB: ultima clip / recupero dopo chiusura accidentale */
+  function idb(){return new Promise(function(res,rej){
+    if(!window.indexedDB)return rej(new Error('IndexedDB non disponibile'));
+    var r=indexedDB.open(IDB,1);
+    r.onupgradeneeded=function(){r.result.createObjectStore(STORE);};
+    r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};
+  });}
+  function idbPut(val){return idb().then(function(db){return new Promise(function(res,rej){
+    var tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(val,'last');
+    tx.oncomplete=res;tx.onerror=function(){rej(tx.error);};
+  });}).catch(function(){});}
+  function idbGet(){return idb().then(function(db){return new Promise(function(res){
+    var rq=db.transaction(STORE,'readonly').objectStore(STORE).get('last');
+    rq.onsuccess=function(){res(rq.result||null);};rq.onerror=function(){res(null);};
+  });}).catch(function(){return null;});}
+  function idbDel(){return idb().then(function(db){db.transaction(STORE,'readwrite').objectStore(STORE).delete('last');}).catch(function(){});}
+
+  function bozzaSalva(){
+    if(!S)return;
+    try{localStorage.setItem(LS,JSON.stringify({
+      uuid:S.uuid,durata:S.durata,testo:val('v240-testo'),caption:val('v240-caption'),
+      velocita:val('v240-velocita'),dimensione:val('v240-dimensione'),facing:S.facing,
+      modificato:!!S.modificato,ts:Date.now()
+    }));}catch(e){}
+  }
+  function bozzaLeggi(){try{return JSON.parse(localStorage.getItem(LS)||'null');}catch(e){return null;}}
+  function val(id){var e=document.getElementById(id);return e?e.value:'';}
+  function setVal(id,v){var e=document.getElementById(id);if(e)e.value=v==null?'':v;}
+
+  var CSS='#v240-gobbo{position:fixed;inset:0;z-index:100001;background:#05080C;display:flex;flex-direction:column;font-family:inherit}'+
+  '#v240-gobbo .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0D1B2A;color:#fff;flex:0 0 auto}'+
+  '#v240-gobbo .stage{flex:1;min-height:0;position:relative;background:#000}'+
+  '#v240-gobbo video.live{width:100%;height:100%;object-fit:cover;background:#000}'+
+  '#v240-prompt{position:absolute;top:3%;left:50%;transform:translateX(-50%);width:82%;max-height:52%;overflow:hidden;background:rgba(0,0,0,.55);border-radius:12px;padding:10px 14px;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,#000 82%,transparent);mask-image:linear-gradient(to bottom,#000 82%,transparent)}'+
+  '#v240-prompt-testo{color:#fff;line-height:1.45;font-weight:600;white-space:pre-wrap;text-align:center}'+
+  '#v240-rec{position:absolute;top:10px;left:10px;display:none;align-items:center;gap:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:5px 10px;font-weight:800;font-size:.8rem}'+
+  '#v240-rec .dot{width:10px;height:10px;border-radius:50%;background:#EF4444}'+
+  '#v240-count{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#fff;font-size:96px;font-weight:900;text-shadow:0 4px 24px rgba(0,0,0,.7)}'+
+  '#v240-anteprima{display:none;position:absolute;inset:0;background:#000;align-items:center;justify-content:center}'+
+  '#v240-anteprima video{max-width:100%;max-height:100%}'+
+  '#v240-pannello{background:#0D1B2A;border-top:1px solid rgba(255,255,255,.1);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px;max-height:54dvh;overflow:auto;flex:0 0 auto}'+
+  '#v240-gobbo input[type=search],#v240-gobbo select,#v240-gobbo textarea{width:100%;background:#152233;color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px;font-size:.9rem;font-family:inherit;box-sizing:border-box}'+
+  '#v240-gobbo textarea{resize:vertical}'+
+  '#v240-gobbo .row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}'+
+  '#v240-gobbo .btn{flex:1;min-width:104px;padding:11px 8px;border-radius:10px;border:none;font-weight:700;font-size:.84rem;font-family:inherit;cursor:pointer;background:#1E3A5F;color:#fff}'+
+  '#v240-gobbo .btn:disabled{opacity:.45;cursor:not-allowed}'+
+  '#v240-gobbo .btn.primary{background:#1D4ED8}#v240-gobbo .btn.rec{background:#DC2626}#v240-gobbo .btn.ok{background:#16A34A}'+
+  '#v240-gobbo .seg{flex:1;padding:8px 4px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#CBD5E1;font-weight:700;cursor:pointer;font-family:inherit}'+
+  '#v240-gobbo .seg.on{background:#F59E0B;color:#111827;border-color:#F59E0B}'+
+  '#v240-gobbo .meta{color:#93A5B8;font-size:.74rem;line-height:1.4}'+
+  '#v240-gobbo .warn{background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.55);color:#FECACA;border-radius:8px;padding:8px 10px;font-size:.8rem;font-weight:700;line-height:1.4}'+
+  '#v240-gobbo .info{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);color:#FDE68A;border-radius:8px;padding:8px 10px;font-size:.8rem;line-height:1.4}'+
+  '#v240-gobbo label{color:#93A5B8;font-size:.74rem}';
+
+  window.mobApriGobbo=function(){
+    if(S){toast('Il gobbo è già aperto');return;}
+    var b=bozzaLeggi()||{};
+    S={stream:null,rec:null,chunks:[],mime:'',blob:null,scrollTimer:null,timer:null,
+       registrando:false,counting:false,facing:b.facing||'user',uuid:b.uuid||'',
+       durata:[20,35,60].indexOf(b.durata)>=0?b.durata:35,modificato:!!b.modificato,
+       noAudio:false,inizio:0,lista:attivi()};
+    var st=document.createElement('style');st.id='v240-style';st.textContent=CSS;document.head.appendChild(st);
+    var ov=document.createElement('div');ov.id='v240-gobbo';
+    ov.innerHTML=
+    '<div class="hd"><b>🎤 Gobbo immobile</b><button id="v240-chiudi" class="btn" style="flex:0 0 auto;min-width:0;padding:7px 12px">Chiudi</button></div>'+
+    '<div class="stage"><video id="v240-video" class="live" autoplay muted playsinline></video>'+
+      '<div id="v240-prompt"><div id="v240-prompt-testo"></div></div>'+
+      '<div id="v240-rec"><span class="dot"></span>REC <span id="v240-timer">00:00</span></div>'+
+      '<div id="v240-count"></div>'+
+      '<div id="v240-anteprima"><video id="v240-player" controls playsinline></video></div></div>'+
+    '<div id="v240-pannello">'+
+      '<div id="v240-alert"></div>'+
+      '<div class="row"><input id="v240-cerca" type="search" placeholder="Cerca immobile: ref, comune, zona, tipo…" style="flex:1"></div>'+
+      '<select id="v240-immobile" aria-label="Immobile"></select>'+
+      '<div class="row" id="v240-durate">'+[20,35,60].map(function(d){return '<button type="button" class="seg'+(S.durata===d?' on':'')+'" data-durata="'+d+'">'+d+' sec</button>';}).join('')+
+      '<button id="v240-genera" class="btn primary" style="flex:1.4">✨ Genera copione</button></div>'+
+      '<div id="v240-dati" class="meta"></div>'+
+      '<textarea id="v240-testo" rows="4" placeholder="Copione da leggere (modificabile)…"></textarea>'+
+      '<div class="row"><label>Velocità</label><input id="v240-velocita" type="range" min="10" max="120" value="'+esc(b.velocita||40)+'" style="flex:1;min-width:70px">'+
+      '<label>Testo</label><input id="v240-dimensione" type="range" min="14" max="30" value="'+esc(b.dimensione||19)+'" style="flex:1;min-width:70px"></div>'+
+      '<textarea id="v240-caption" rows="3" placeholder="Caption pronta (senza prezzo)…"></textarea>'+
+      '<div class="row"><button id="v240-copia-caption" class="btn">📋 Copia caption</button>'+
+      '<button id="v240-scroll" class="btn">▶️ Scorri testo</button></div>'+
+      '<div id="v240-azioni" class="row"></div>'+
+    '</div>';
+    document.body.appendChild(ov);S.overlay=ov;
+    renderLista('');
+    if(b.testo)setVal('v240-testo',b.testo);
+    if(b.caption)setVal('v240-caption',b.caption);
+    aggiornaPrompt();renderAzioni();aggiornaDati(false);
+    document.getElementById('v240-chiudi').addEventListener('click',chiudi);
+    document.getElementById('v240-cerca').addEventListener('input',function(){renderLista(this.value);});
+    document.getElementById('v240-immobile').addEventListener('change',function(){
+      S.uuid=this.value;S.modificato=false;aggiornaDati(true);bozzaSalva();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#v240-durate .seg'),function(btn){
+      btn.addEventListener('click',function(){
+        S.durata=Number(btn.getAttribute('data-durata'));
+        Array.prototype.forEach.call(document.querySelectorAll('#v240-durate .seg'),function(x){x.classList.toggle('on',x===btn);});
+        if(sel())generaInUI(false);bozzaSalva();
+      });
+    });
+    document.getElementById('v240-genera').addEventListener('click',function(){generaInUI(true);});
+    document.getElementById('v240-testo').addEventListener('input',function(){S.modificato=true;aggiornaPrompt();bozzaSalva();});
+    document.getElementById('v240-caption').addEventListener('input',bozzaSalva);
+    document.getElementById('v240-velocita').addEventListener('input',bozzaSalva);
+    document.getElementById('v240-dimensione').addEventListener('input',function(){aggiornaPrompt();bozzaSalva();});
+    document.getElementById('v240-scroll').addEventListener('click',function(){toggleScroll();});
+    document.getElementById('v240-copia-caption').addEventListener('click',copiaCaption);
+    idbGet().then(function(rec){
+      if(!S||!rec||!rec.blob)return;
+      S.recovery=rec;
+      alertBox('info','📼 Clip precedente recuperata ('+esc(rec.nome||'video')+'). '+
+        '<button id="v240-recupera" class="btn ok" style="min-width:0;padding:6px 10px">Apri clip</button> '+
+        '<button id="v240-scarta" class="btn" style="min-width:0;padding:6px 10px">Scarta</button>');
+      var r=document.getElementById('v240-recupera'),d=document.getElementById('v240-scarta');
+      if(r)r.addEventListener('click',function(){
+        S.blob=rec.blob;S.mime=rec.mime||rec.blob.type||'';S.nomeRecuperato=rec.nome||'';
+        if(rec.uuid)S.uuid=rec.uuid;mostraAnteprima();alertBox('','');
+      });
+      if(d)d.addEventListener('click',function(){idbDel();alertBox('','');});
+    });
+  };
+
+  function sel(){return S?S.lista.filter(function(x){return x.uuid===S.uuid;})[0]||null:null;}
+  function renderLista(q){
+    var s=document.getElementById('v240-immobile');if(!s)return;
+    var nq=norm(q);
+    var rows=S.lista.filter(function(x){
+      if(!nq)return true;
+      return norm([x.im.ref,x.im.tipo,x.im.comune,x.im.zona].join(' ')).indexOf(nq)>=0;
+    });
+    s.innerHTML='<option value="">— Testo libero (nessun immobile) —</option>'+rows.map(function(x){
+      return '<option value="'+esc(x.uuid)+'"'+(x.uuid===S.uuid?' selected':'')+'>'+esc(label(x))+(x.stato==='proposta'?' · in proposta':'')+'</option>';
+    }).join('');
+    if(S.uuid&&!rows.some(function(x){return x.uuid===S.uuid;}))s.value='';
+  }
+  function aggiornaDati(generaSeVuoto){
+    var el=document.getElementById('v240-dati'),x=sel();
+    if(!el)return;
+    if(!x){el.textContent=S.lista.length?('Immobili attivi disponibili: '+S.lista.length+'. Scegline uno per il copione automatico.'):'Nessun immobile attivo trovato in gestione.';return;}
+    var g=genera(x.im,S.durata);
+    el.innerHTML='✅ Dati usati: '+esc(g.usati.join(', ')||'—')+'<br>⚠️ Mancanti (omessi, non inventati): '+esc(g.mancanti.join(', ')||'nessuno')+
+      '<br>🔒 Prezzo, civico e proprietario esclusi · ~'+g.parole+' parole';
+    if(generaSeVuoto&&!val('v240-testo').trim())generaInUI(false);
+  }
+  function generaInUI(chiedi){
+    var x=sel();
+    if(!x){toast('Scegli prima un immobile');return;}
+    if(chiedi&&S.modificato&&val('v240-testo').trim()&&!window.confirm('Rigenero il copione? Le tue modifiche manuali andranno perse.'))return;
+    var g=genera(x.im,S.durata);
+    setVal('v240-testo',g.testo);setVal('v240-caption',caption(x.im));
+    S.modificato=false;aggiornaPrompt();aggiornaDati(false);bozzaSalva();
+    toast('Copione '+S.durata+' sec pronto');
+  }
+  function aggiornaPrompt(){
+    var el=document.getElementById('v240-prompt-testo');if(!el)return;
+    el.textContent=val('v240-testo');el.style.fontSize=(val('v240-dimensione')||19)+'px';
+    var box=document.getElementById('v240-prompt');if(box)box.scrollTop=0;
+  }
+  function alertBox(tipo,html){
+    var el=document.getElementById('v240-alert');if(!el)return;
+    el.innerHTML=html?('<div class="'+(tipo==='warn'?'warn':'info')+'">'+html+'</div>'):'';
+  }
+  function renderAzioni(){
+    var az=document.getElementById('v240-azioni');if(!az||!S)return;
+    if(S.blob){
+      az.innerHTML='<button id="v240-salva" class="btn ok">✅ Salva / condividi</button><button id="v240-rifai" class="btn">↩️ Rifai</button>';
+      document.getElementById('v240-salva').addEventListener('click',salva);
+      document.getElementById('v240-rifai').addEventListener('click',rifai);
+      return;
+    }
+    if(!S.stream){
+      az.innerHTML='<button id="v240-cam" class="btn primary">📷 Attiva videocamera</button>';
+      document.getElementById('v240-cam').addEventListener('click',avviaCamera);
+      return;
+    }
+    var busy=S.registrando||S.counting;
+    az.innerHTML='<button id="v240-flip" class="btn"'+(busy?' disabled':'')+'>🔄 Cambia camera</button>'+
+      (S.registrando?'<button id="v240-stop" class="btn rec">⏹ Ferma</button>'
+                     :'<button id="v240-rec-btn" class="btn rec"'+(S.counting?' disabled':'')+'>⏺ Registra</button>');
+    var f=document.getElementById('v240-flip');if(f)f.addEventListener('click',cambiaCamera);
+    var r=document.getElementById('v240-rec-btn');if(r)r.addEventListener('click',registraConCountdown);
+    var s2=document.getElementById('v240-stop');if(s2)s2.addEventListener('click',ferma);
+  }
+  async function avviaCamera(){
+    if(!S)return;
+    if(!window.isSecureContext){alertBox('warn','⚠️ Videocamera bloccata: serve https://');return;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alertBox('warn','⚠️ Questo browser non permette la videocamera.');return;}
+    var stream=null,err=null;
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing},audio:true});}
+    catch(e1){err=e1;
+      try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing}});}catch(e2){err=e2;}
+    }
+    if(!stream){
+      var nome=(err&&err.name)||'';
+      alertBox('warn','⚠️ '+(nome==='NotAllowedError'?'Permesso camera negato: controlla i permessi del browser.':'Videocamera non disponibile'+(err&&err.message?': '+esc(err.message):'')));
+      return;
+    }
+    S.stream=stream;
+    S.noAudio=!stream.getAudioTracks||stream.getAudioTracks().length===0;
+    var v=document.getElementById('v240-video');
+    v.srcObject=stream;v.style.transform=S.facing==='user'?'scaleX(-1)':'none';
+    try{var pp=v.play&&v.play();if(pp&&pp.catch)pp.catch(function(){});}catch(e){}
+    if(S.noAudio)alertBox('warn','🔇 NESSUN AUDIO: microfono non disponibile. Il video sarà muto.');
+    else if(!S.recovery)alertBox('','');
+    renderAzioni();bozzaSalva();
+  }
+  function cambiaCamera(){
+    if(!S||!S.stream||S.registrando||S.counting)return; /* bloccato in registrazione */
+    S.facing=S.facing==='user'?'environment':'user';
+    S.stream.getTracks().forEach(function(t){t.stop();});S.stream=null;
+    avviaCamera();
+  }
+  function toggleScroll(force){
+    var box=document.getElementById('v240-prompt'),btn=document.getElementById('v240-scroll');
+    if(S.scrollTimer&&(force!==true)){
+      clearInterval(S.scrollTimer);S.scrollTimer=null;
+      if(btn)btn.textContent='▶️ Scorri testo';return;
+    }
+    if(S.scrollTimer)return;
+    if(btn)btn.textContent='⏸ Ferma scorrimento';
+    S.scrollTimer=setInterval(function(){
+      var v=Number(val('v240-velocita')||40);
+      if(box){box.scrollTop+=v/10;
+        if(box.scrollTop+box.clientHeight>=box.scrollHeight)toggleScroll();}
+    },100);
+  }
+  function mimeScelto(){
+    if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return '';
+    var tipi=['video/mp4;codecs=h264,aac','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+    for(var i=0;i<tipi.length;i++)if(MediaRecorder.isTypeSupported(tipi[i]))return tipi[i];
+    return '';
+  }
+  function registraConCountdown(){
+    if(!S||!S.stream||S.registrando||S.counting)return;
+    if(!window.MediaRecorder){alertBox('warn','⚠️ Questo browser non sa registrare video.');return;}
+    if(S.noAudio&&!window.confirm('NESSUN AUDIO: registri comunque un video muto?'))return;
+    S.counting=true;renderAzioni();
+    var box=document.getElementById('v240-prompt');if(box)box.scrollTop=0;
+    var c=document.getElementById('v240-count'),n=3;
+    c.style.display='flex';c.textContent=n;
+    var iv=setInterval(function(){
+      n--;
+      if(n<=0){clearInterval(iv);c.style.display='none';S.counting=false;inizia();}
+      else c.textContent=n;
+    },700);
+    S.countTimer=iv;
+  }
+  function inizia(){
+    var mime=mimeScelto();
+    try{S.rec=mime?new MediaRecorder(S.stream,{mimeType:mime}):new MediaRecorder(S.stream);}
+    catch(e){alertBox('warn','⚠️ Registrazione non avviata: '+esc(e.message||e));renderAzioni();return;}
+    S.mime=S.rec.mimeType||mime||''; /* mime reale del browser */
+    S.chunks=[];S.blob=null;S.nomeRecuperato='';
+    S.rec.ondataavailable=function(e){
+      if(e.data&&e.data.size){S.chunks.push(e.data);salvaClipLocale('recording');}
+    };
+    S.rec.onstop=finita;
+    S.rec.start(1000); /* chunk periodici */
+    S.registrando=true;S.inizio=Date.now();
+    var rec=document.getElementById('v240-rec');rec.style.display='flex';
+    aggiornaTimer();S.timer=setInterval(aggiornaTimer,250);
+    toggleScroll(true);renderAzioni();toast('Registrazione avviata');
+  }
+  function aggiornaTimer(){
+    var el=document.getElementById('v240-timer');if(!el)return;
+    var s=Math.floor((Date.now()-S.inizio)/1000),p=function(n){return(n<10?'0':'')+n;};
+    el.textContent=p(Math.floor(s/60))+':'+p(s%60);
+  }
+  function ferma(){
+    if(!S||!S.rec||!S.registrando)return;
+    try{S.rec.stop();}catch(e){}
+  }
+  function clipBlob(){return new Blob(S.chunks,{type:S.mime||'video/mp4'});}
+  function salvaClipLocale(stato){
+    if(!S||!S.chunks.length)return Promise.resolve();
+    var x=sel();
+    return idbPut({blob:clipBlob(),mime:S.mime,nome:nomeFile(x?x.im:null,S.mime),
+      uuid:S.uuid,stato:stato,ts:Date.now()});
+  }
+  function finita(){
+    if(!S)return;
+    S.registrando=false;
+    if(S.timer){clearInterval(S.timer);S.timer=null;}
+    if(S.scrollTimer)toggleScroll();
+    document.getElementById('v240-rec').style.display='none';
+    S.blob=clipBlob();
+    salvaClipLocale('done');
+    mostraAnteprima();renderAzioni();
+  }
+  function mostraAnteprima(){
+    var p=document.getElementById('v240-player'),a=document.getElementById('v240-anteprima');
+    if(p&&S.blob){if(S.url)URL.revokeObjectURL(S.url);S.url=URL.createObjectURL(S.blob);p.src=S.url;}
+    if(a)a.style.display='flex';
+    renderAzioni();
+  }
+  function rifai(){
+    S.blob=null;S.chunks=[];S.nomeRecuperato='';idbDel();
+    var a=document.getElementById('v240-anteprima');if(a)a.style.display='none';
+    aggiornaPrompt();renderAzioni();
+  }
+  async function copiaCaption(){
+    var t=val('v240-caption');
+    if(!t){toast('Caption vuota: genera prima il copione');return;}
+    try{await navigator.clipboard.writeText(t);toast('Caption copiata');}
+    catch(e){var el=document.getElementById('v240-caption');el.select();document.execCommand&&document.execCommand('copy');toast('Caption selezionata: copiala');}
+  }
+  async function salva(){
+    if(!S||!S.blob)return;
+    var x=sel(),nome=S.nomeRecuperato||nomeFile(x?x.im:null,S.mime||S.blob.type);
+    try{
+      var file=new File([S.blob],nome,{type:S.mime||S.blob.type||'video/mp4'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        try{await navigator.share({files:[file],title:'Video immobile',text:val('v240-caption')||undefined});
+          toast('Video condiviso');idbDel();chiudi(true);return;}
+        catch(e){if(e&&e.name==='AbortError')return;}
+      }
+    }catch(e){}
+    var url=URL.createObjectURL(S.blob),a=document.createElement('a');
+    a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    toast('Video scaricato: '+nome);idbDel();chiudi(true);
+  }
+  function chiudi(forza){
+    if(!S)return;
+    if(S.registrando&&!forza&&!window.confirm('Stai registrando: chiudo e fermo la registrazione? La clip resta recuperabile.'))return;
+    bozzaSalva();
+    if(S.countTimer)clearInterval(S.countTimer);
+    if(S.timer)clearInterval(S.timer);
+    if(S.scrollTimer)clearInterval(S.scrollTimer);
+    try{if(S.rec&&S.registrando)S.rec.stop();}catch(e){}
+    try{if(S.stream)S.stream.getTracks().forEach(function(t){t.stop();});}catch(e){}
+    if(S.url)try{URL.revokeObjectURL(S.url);}catch(e){}
+    try{S.overlay.remove();}catch(e){}
+    var st=document.getElementById('v240-style');if(st)st.remove();
+    S=null;
+  }
+
+  /* Hook per simulazione/test */
+  window.__v240Gobbo={genera:genera,caption:caption,nomeFile:nomeFile,attivi:attivi,
+    stato:function(){return S?{registrando:S.registrando,counting:S.counting,noAudio:S.noAudio,
+      mime:S.mime,uuid:S.uuid,durata:S.durata,blob:!!S.blob,chunks:S.chunks.length}:null;}};
+  console.info('[v240] Gobbo immobile pronto: copione da scheda senza prezzo, REC/countdown, recupero clip');
+})();
