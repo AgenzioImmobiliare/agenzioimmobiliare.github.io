@@ -1033,39 +1033,68 @@ function richiamaBox(){
     +   '<div class="field"><label for="richNome">Nome</label><input id="richNome" maxlength="80" autocomplete="name" placeholder="Il tuo nome"></div>'
     +   '<div class="field"><label for="richTel">Telefono</label><input id="richTel" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="Es. 333 1234567"></div>'
     + '</div>'
+    + '<div class="field"><label for="richEmail">Email <span style="font-weight:400">(facoltativa, per ricevere il report)</span></label><input id="richEmail" type="email" maxlength="254" autocomplete="email" placeholder="nome@email.it"></div>'
     + '<input class="rich-hp" id="richSito" tabindex="-1" autocomplete="off" aria-hidden="true">'
-    + '<label class="rich-cons"><input type="checkbox" id="richOk"><span>Acconsento a essere ricontattato da '+esc(CONFIG.nome)+' per questa valutazione. '
+    + '<label class="rich-cons"><input type="checkbox" id="richOk"><span>Acconsento a essere ricontattato da '+esc(CONFIG.nome)+' per questa valutazione e all\'uso dei dati inseriti e delle risposte del test per preparare il report. '
     +   'Ho letto l\'<a href="privacy.html" target="_blank" rel="noopener">informativa privacy</a>.</span></label>'
     + '<div class="rich-err" id="richErr"></div>'
     + '<button class="btn btn-acc" id="richInvia">Richiamami</button>'
     + '</div>';
 }
+let VC_RICHIAMA_INVIATO = false;
 function richiamaLega(st){
   const b = document.getElementById('richInvia'); if (!b) return;
+  const apertaIl = Date.now();
   b.onclick = () => {
     const err = document.getElementById('richErr');
     const nome = document.getElementById('richNome').value.trim();
     const tel = document.getElementById('richTel').value.trim();
+    const email = document.getElementById('richEmail').value.trim().toLowerCase();
     const okCons = document.getElementById('richOk').checked;
     const mostra = t => { err.textContent = t; err.style.display = t ? 'block' : 'none'; };
     if (nome.length < 2) return mostra('Scrivi il tuo nome.');
     const cifre = tel.replace(/\D/g, '');
     if (cifre.length < 6 || cifre.length > 15) return mostra('Controlla il numero di telefono.');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return mostra('Controlla l\'indirizzo email, oppure lascialo vuoto.');
     if (!okCons) return mostra('Per poterti richiamare serve la spunta sul consenso.');
+    if (VC_RICHIAMA_INVIATO) return mostra('Richiesta già inviata: ti richiamo io, non serve reinviarla.');
+    if (Date.now() - apertaIl < 1200) return mostra('Un attimo: controlla i dati e premi di nuovo Richiamami.');
     mostra('');
     b.disabled = true; b.textContent = 'Invio in corso...';
     const c = comune(), z = c.zone[R.zona];
     let codice = ''; try { codice = codiceTest(); } catch(e){}
-    const corpo = {
-      origine: 'valuta-casa', nome, telefono: tel, consenso: true,
-      testo: messaggio(st), codice, comune: c.nome, zona: z ? z.n : '',
+    const prezzoIdea = PREZZI.find(x => x[0] === R.prezzo) || [];
+    const datiValutazione = {
+      tipo: lbl('tipo', R.tipo), tipoCodice: R.tipo || '', comune: c.nome, zona: z ? z.n : '', via: R.via || '',
+      mq: Number(R.mq) || 0, piano: (R.piano && ['app','att'].includes(R.tipo)) ? lbl('piano', R.piano) : '',
+      pertinenze: (R.pert || []).filter(x => x !== 'none').map(x => lbl('pert', x)),
+      stato: R.stato ? lbl('stato', R.stato) : '', quando: R.quando ? lbl('quando', R.quando) : '', quandoCodice: R.quando || '',
+      prezzoIdea: prezzoIdea[1] || '', prezzoIdeaMin: prezzoIdea[2] || 0, prezzoIdeaMax: prezzoIdea[3] === 1e9 ? 0 : (prezzoIdea[3] || 0),
       stimaMin: st ? Math.round(st.min) : 0, stimaMax: st ? Math.round(st.max) : 0,
-      fonte: STAT.fonte || '', sito_web: document.getElementById('richSito').value
+      stimaMedia: st ? Math.round((st.min + st.max) / 2) : 0, eurMq: st ? Math.round(st.eurMq) : 0
+    };
+    const rigaDati = 'Dati valutazione: ' + [
+      'tipo=' + datiValutazione.tipo, 'comune=' + datiValutazione.comune, 'zona=' + datiValutazione.zona,
+      'mq=' + datiValutazione.mq, 'stato=' + datiValutazione.stato, 'quando=' + datiValutazione.quando,
+      'stimaMin=' + datiValutazione.stimaMin, 'stimaMax=' + datiValutazione.stimaMax,
+      'prezzoIdea=' + datiValutazione.prezzoIdea, 'email=' + email, 'fonte=' + (STAT.fonte || 'landing')
+    ].join('; ');
+    const corpo = {
+      origine: 'valuta-casa', nome, telefono: tel, email, consenso: true,
+      consensoIl: new Date().toISOString(), consensoTesto: 'Ricontatto per valutazione e uso dati test per report',
+      testo: messaggio(st) + '\n\n' + rigaDati + (email ? '\nEmail: ' + email : ''), codice,
+      comune: c.nome, zona: z ? z.n : '', tipo: datiValutazione.tipo, mq: datiValutazione.mq,
+      statoImmobile: datiValutazione.stato, quando: datiValutazione.quando, quandoCodice: datiValutazione.quandoCodice,
+      prezzoIdea: datiValutazione.prezzoIdea, prezzoStimato: datiValutazione.stimaMedia,
+      stimaMin: datiValutazione.stimaMin, stimaMax: datiValutazione.stimaMax, eurMq: datiValutazione.eurMq,
+      valutazione: datiValutazione, fonte: STAT.fonte || 'landing', pagina: 'valuta-casa.html',
+      elapsedMs: Date.now() - apertaIl, sito_web: document.getElementById('richSito').value
     };
     fetch(VC_RICHIAMA_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(corpo) })
       .then(r => r.json().catch(() => ({})))
       .then(d => {
         if (!d || !d.ok) throw new Error((d && d.error) || 'invio non riuscito');
+        VC_RICHIAMA_INVIATO = true;
         try { STAT.ev('richiamami', {}); } catch(e){}
         const box = document.getElementById('rich');
         if (box) box.outerHTML = '<div class="rich-ok"><b>Grazie, ' + esc(nome) + '.</b> Ti chiamo io al più presto al numero ' + esc(tel) + '.</div>';

@@ -176,7 +176,7 @@ details p{margin:10px 0 0;color:var(--testo2);line-height:1.55;font-size:.92rem}
       <h1>Vendi o compra casa, <em>con una guida locale.</em></h1>
       <p class="intro" id="intro">Sono Vincenzo Carnicelli. Ti aiuto a capire quanto vale davvero la tua casa o a trovare quella giusta, con indicazioni chiare e senza giri di parole.</p>
       <div class="hero-cta">
-        <a class="btn btn-oro" id="cta-valuta" href="valuta-casa.html"><span>Quanto vale la tua casa?<small>Valutazione gratuita in 2 minuti</small></span></a>
+        <a class="btn btn-oro" id="cta-valuta" href="valuta-casa.html?utm_source=linkinbio&utm_medium=landing"><span>Quanto vale la tua casa?<small>Valutazione gratuita in 2 minuti</small></span></a>
         <a class="btn btn-chiara" href="#immobili">Vedi le case in vendita</a>
       </div>
       <div class="prove" aria-label="Perché contattare Vincenzo">
@@ -202,7 +202,7 @@ details p{margin:10px 0 0;color:var(--testo2);line-height:1.55;font-size:.92rem}
             <li>Confronto sul prezzo e sui tempi</li>
             <li>Consigli pratici su foto e presentazione</li>
           </ul>
-          <a class="btn btn-navy" id="cta-vendi" href="valuta-casa.html">Fai la valutazione gratuita</a>
+          <a class="btn btn-navy" id="cta-vendi" href="valuta-casa.html?utm_source=linkinbio&utm_medium=landing">Fai la valutazione gratuita</a>
         </article>
         <article class="percorso compra">
           <span class="tag">Vuoi comprare</span>
@@ -293,8 +293,10 @@ details p{margin:10px 0 0;color:var(--testo2);line-height:1.55;font-size:.92rem}
     var fissi = Array.isArray(p.fissi) ? p.fissi : [];
     var valuta = fissi.filter(function(b){ return b.k === 'valuta'; })[0];
     if(valuta && /^https?:\/\//.test(valuta.url || '')){
-      document.getElementById('cta-valuta').href = valuta.url;
-      document.getElementById('cta-vendi').href = valuta.url;
+      var valutaUrl = valuta.url;
+      if(/valuta-casa\.html/.test(valutaUrl) && !/[?&]utm_source=/.test(valutaUrl)) valutaUrl += (valutaUrl.indexOf('?') >= 0 ? '&' : '?') + 'utm_source=linkinbio&utm_medium=landing';
+      document.getElementById('cta-valuta').href = valutaUrl;
+      document.getElementById('cta-vendi').href = valutaUrl;
     }
 
     var h = '';
@@ -366,7 +368,7 @@ details p{margin:10px 0 0;color:var(--testo2);line-height:1.55;font-size:.92rem}
       agente:'Vincenzo Carnicelli',
       agenzia:'Frimm Capital Casa Paestum',
       fissi:[
-        {k:'valuta',t:'Quanto vale la tua casa?',s:'Test gratuito in 2 minuti',url:'https://agenzioimmobiliare.github.io/valuta-casa.html'},
+        {k:'valuta',t:'Quanto vale la tua casa?',s:'Test gratuito in 2 minuti',url:'https://agenzioimmobiliare.github.io/valuta-casa.html?utm_source=linkinbio&utm_medium=landing'},
         {k:'sito',t:'Tutti gli immobili',s:'www.agenziocilento.it',url:'https://www.agenziocilento.it'}
       ],
       immobili:[],eventi:[]
