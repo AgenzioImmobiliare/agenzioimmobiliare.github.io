@@ -6816,3 +6816,87 @@ window.__ceInternals = {
   }
   console.info('[v238] Menu mobile Altro contenuto nel viewport con scroll interno');
 })();
+
+/* ═══ v239: spazi compatti nelle sezioni modificate v225–v238 ═══
+   Causa principale dello screenshot Backup: i pannelli usavano la classe
+   generica .main per la colonna testo; nel gestionale .main è però il
+   layout principale con min-height:100vh. Ogni riga diventava alta quanto
+   lo schermo. Qui la collisione viene neutralizzata solo dentro pannelli
+   e sezioni modificate, senza toccare Dashboard/Immobili/Clienti. */
+(function(){
+  if(window.__v239CompactPatch) return; window.__v239CompactPatch=true;
+  var style=document.createElement('style');
+  style.id='v239-compact-style';
+  style.textContent=[
+    /* Collisione .main: mai altezza viewport dentro card/righe */
+    '.v225 .main,.v226 .main,.v227 .main,.v228-panel .main,.v231 .main,.v232 .main,.v233 .main,.v234 .main,.v235-strip .main,.v236 .main,#ce-wrap .ce-rd-row .main{',
+    '  display:block !important;flex:1 1 auto !important;min-height:0 !important;height:auto !important;',
+    '  margin:0 !important;background:transparent !important;min-width:0;overflow-wrap:anywhere;',
+    '}',
+    /* Pannelli aggiunti: altezza = contenuto */
+    '.v225,.v226,.v227,.v228-panel,.v231,.v232,.v233,.v234,.v235-strip,.v236{',
+    '  height:auto !important;min-height:0 !important;align-self:start;',
+    '  margin-bottom:8px !important;padding:9px 11px !important;line-height:1.35;',
+    '}',
+    '.v225 h3,.v226 h3,.v227 h3,.v228-panel h3,.v231 h3,.v233 h3,.v236 h3{margin:0 !important;line-height:1.2}',
+    '.v225 .sub,.v226 .sub,.v227 .sub,.v231 .sub,.v233 .sub,.v234 .sub,.v236 .sub{margin:2px 0 6px !important;line-height:1.3}',
+    '.v225-grid,.v226-grid,.v227-grid{align-items:start !important;gap:6px !important}',
+    '.v225-box,.v226-box,.v227-box{height:auto !important;min-height:0 !important;align-self:start;padding:7px 9px !important}',
+    '.v225-row,.v226-row,.v227-row,.v228-row,.v231-row,.v234-row,.v236-device{',
+    '  height:auto !important;min-height:0 !important;align-items:flex-start !important;',
+    '  gap:6px !important;padding:5px 0 !important;line-height:1.3;',
+    '}',
+    '.v225 .meta,.v226 .meta,.v227 .meta,.v228-row .meta,.v231 .meta,.v232 .meta,.v234 .meta{line-height:1.3;margin-top:1px}',
+    '.v225-filters,.v226 .tools,.v227 .tools,.v228-tools,.v231-tools,.v233-tools,.v234-tools,.v236-tools{',
+    '  gap:6px !important;margin:5px 0 !important;align-items:center;',
+    '}',
+    '.v228-kpis,.v231-kpis,.v234-kpis{gap:5px !important;margin:5px 0 !important}',
+    '.v228-empty,.v231-empty,.v234-empty{height:auto !important;min-height:0 !important;padding:8px 10px !important}',
+    '.v233 .msg,.v236 .msg{margin-top:6px !important}',
+    '.v233-link{margin-top:7px !important;gap:8px !important}',
+    '.v226 textarea{min-height:44px !important}',
+    /* Backup/Sicurezza/passkey: niente stretch tra card affiancate */
+    '#sec-backup .bk-griglia{align-items:start !important;gap:10px !important}',
+    '#sec-backup .bk-griglia>.card{height:auto !important;min-height:0 !important;align-self:start;margin:0 !important}',
+    '#sec-backup .card-header{padding:9px 12px !important}',
+    '#sec-backup .card-body{height:auto !important;min-height:0 !important;padding:11px 12px !important;gap:9px !important}',
+    '#sec-backup .card-body p{line-height:1.45 !important}',
+    '#v225-sicurezza,#v236-passkey-panel{max-width:none}',
+    /* Sezioni modificate: card e contenitori a contenuto */
+    '#sec-opportunita .card,#sec-lead-web .card,#sec-richieste .card,#sec-pratiche .card,#sec-visite .card,#sec-provvigioni .card,#sec-fatture .card{',
+    '  height:auto !important;min-height:0 !important;margin-bottom:10px !important;',
+    '}',
+    '#sec-opportunita .card-header,#sec-lead-web .card-header,#sec-richieste .card-header,#sec-pratiche .card-header,#sec-visite .card-header,#sec-provvigioni .card-header,#sec-fatture .card-header{padding:9px 12px !important}',
+    '#sec-opportunita .card-body,#sec-lead-web .card-body,#sec-richieste .card-body,#sec-pratiche .card-body,#sec-visite .card-body,#sec-provvigioni .card-body,#sec-fatture .card-body{',
+    '  height:auto !important;min-height:0 !important;padding:11px 12px !important;',
+    '}',
+    '#sec-lead-web .stats-grid,#sec-richieste .stats-grid,#sec-pratiche .stats-grid,#sec-visite .stats-grid{align-items:start !important;gap:8px !important;margin-bottom:10px !important}',
+    '#sec-lead-web .stat-card,#sec-richieste .stat-card,#sec-pratiche .stat-card,#sec-visite .stat-card{height:auto !important;min-height:0 !important;align-self:start;padding:12px !important}',
+    '#sec-opportunita{padding-bottom:12px}',
+    '.v234-access{margin-bottom:6px !important}',
+    /* Bilancio: colonne e riepiloghi non si allungano per pareggiare */
+    '#ce-wrap .ce-grid{align-items:start !important}',
+    '#ce-wrap .ce-col{height:auto !important;min-height:0 !important;align-self:start}',
+    '#ce-wrap .ce-fine{margin-top:8px !important}',
+    '#ce-wrap .ce-kpi{align-items:start !important;gap:8px !important;margin-bottom:10px !important}',
+    '#ce-wrap .ce-card,#ce-wrap .ce-rd-card{height:auto !important;min-height:0 !important;align-self:start;padding:10px 12px !important}',
+    '#ce-wrap .ce-rd{margin-bottom:6px !important}',
+    '#ce-wrap .ce-rd-groups{margin:5px 0 !important}',
+    '#ce-wrap .ce-rd-group{padding:5px 10px !important}',
+    '#ce-wrap .ce-rd-row{padding:4px 0 !important;align-items:flex-start !important}',
+    '#ce-wrap .ce-rd-nav{margin:5px 0 !important}',
+    '#ce-wrap .ce-rd-actions{gap:6px !important;margin:6px 0 !important}',
+    /* Menu Altro: voci compatte, resta lo scroll v238 */
+    '#mob-more-panel>.mob-more-grid{gap:8px !important;padding:6px 8px 10px !important}',
+    '#mob-more-panel .mob-more-item{height:auto !important;min-height:0 !important;padding:7px 4px !important;gap:5px !important}',
+    '@media(max-width:640px){',
+    '  .v225,.v226,.v227,.v228-panel,.v231,.v232,.v233,.v234,.v235-strip,.v236{padding:8px 9px !important;margin-bottom:7px !important}',
+    '  .v225-row .main,.v226-row .main,.v227 .main,.v228-row .main,.v231-row .main,.v234-row .main,.v236-device .main{min-width:0 !important}',
+    '  #sec-backup .bk-griglia{gap:8px !important}',
+    '  #sec-backup .card-body,#sec-opportunita .card-body,#sec-lead-web .card-body,#sec-richieste .card-body,#sec-pratiche .card-body,#sec-visite .card-body{padding:10px !important}',
+    '  #ce-wrap .ce-card,#ce-wrap .ce-rd-card{padding:9px 10px !important}',
+    '}'
+  ].join('\n');
+  (document.head||document.documentElement).appendChild(style);
+  console.info('[v239] Spazi compatti: collisione .main corretta in Backup e sezioni modificate');
+})();
