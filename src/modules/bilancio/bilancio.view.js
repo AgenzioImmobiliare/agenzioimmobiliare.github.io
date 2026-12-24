@@ -5860,3 +5860,340 @@ window.__ceInternals = {
   render();var tries=0,iv=setInterval(function(){render();if(++tries>=40)clearInterval(iv);},1500);
   console.info('[v233] OTP visite attivo solo in #sec-visite');
 })();
+
+/* ═══ v234: Centrale Opportunità — coda unica chi chiamare oggi ═══
+   Sezione separata #sec-opportunita, voce sidebar in "Oggi" + accesso da
+   Richieste/Lead Web. NON tocca Dashboard, Immobili, Clienti (guardia DOM).
+   Nessun invio automatico: Chiama/WhatsApp/Copia/Fissa visita solo su click.
+   Fatta/Rimanda sono solo locali (localStorage), nessun dato reale modificato. */
+(function(){
+  if(window.__v234Patch) return; window.__v234Patch=true;
+  var LOG='[v234]';
+  var ui={mode:'oggi',type:'tutti',q:''};
+  var registry={}, undoStack=[];
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function Dd(){return window.D||{};}
+  function arr(k){var v=Dd()[k];return Array.isArray(v)?v:[];}
+  function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+  function digits(t){return String(t||'').replace(/\D/g,'');}
+  function d10(x){if(!x)return '';var s=String(x).slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';}
+  function oggi(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function plusDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function giorni(a){var s=d10(a);if(!s)return null;return Math.round((Date.parse(s)-Date.parse(oggi()))/86400000);}
+  function fmtD(s){s=d10(s);return s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'—';}
+  function eur(n){n=Number(n)||0;return n?'€ '+n.toLocaleString('it-IT',{maximumFractionDigits:0}):'';}
+  function toast(m,c){try{window.showToast&&window.showToast(m,'',c||'#15803D');}catch(e){}}
+  function copyText(t){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast('Testo copiato');});else window.prompt('Copia il messaggio',t);}
+  function waNum(t){var n=digits(t);if(n.length===10)n='39'+n;return n;}
+  function hidden(){try{return JSON.parse(localStorage.getItem('v234_opportunita_hidden')||'{}');}catch(e){return {};}}
+  function saveHidden(h){try{localStorage.setItem('v234_opportunita_hidden',JSON.stringify(h));}catch(e){}}
+  function clamp(n){return Math.max(0,Math.min(100,Math.round(n)));}
+  function firstName(n){return String(n||'').trim().split(/\s+/)[0]||'';}
+  function immLabel(im){if(!im)return '';return [(im.ref?'Ref.'+im.ref:''),im.tipo,im.comune,im.zona,eur(im.prezzo)].filter(Boolean).join(' · ');}
+  function immAttivi(){
+    return arr('immobili').map(function(im,i){return {im:im,i:i};}).filter(function(x){
+      var im=x.im;if(!im||im.eliminata)return false;
+      var st='';try{st=window.statoImmobileEff?String(window.statoImmobileEff(im,x.i)).toLowerCase():String(im.stato||'').toLowerCase();}catch(e){st=String(im.stato||'').toLowerCase();}
+      return st==='attivo'||st==='proposta';
+    });
+  }
+  function scoreMatch(r,im){
+    var score=0,plus=[],minus=[],prezzo=Number(im.prezzo)||0;
+    function add(p,label){score+=p;if(p>0)plus.push(label+' +'+p);else minus.push(label+' '+p);}
+    if(r.comune){if(norm(im.comune)===norm(r.comune))add(30,'comune');else add(-25,'comune diverso');}
+    if(r.zone){var z=norm(r.zone).split(' ')[0];if(z&&norm((im.zona||'')+' '+(im.indirizzo||'')).indexOf(z)>=0)add(18,'zona');else add(-8,'zona da verificare');}
+    if(r.tipo){var t=norm(r.tipo).split(' ')[0];if(t&&norm(im.tipo).indexOf(t)>=0)add(18,'tipo');else add(-10,'tipo diverso');}
+    if(prezzo&&r.bmax){if(prezzo<=Number(r.bmax))add(20,'nel budget');else if(prezzo<=Number(r.bmax)*1.1)add(8,'budget +10%');else add(-20,'sopra budget');}
+    var mq=Number(im.mq||im.superficie)||0;
+    if(r.mq){if(mq>=Number(r.mq))add(8,'mq sufficienti');else if(mq)add(-10,'mq sotto richiesta');}
+    var cam=Number(im.camere||im.locali)||0;
+    if(r.cam){if(cam>=Number(r.cam))add(6,'camere/locali');else if(cam)add(-8,'camere/locali insufficienti');}
+    return {im:im,score:clamp(score),plus:plus,minus:minus};
+  }
+  function bestMatch(r){
+    var ms=immAttivi().map(function(x){var m=scoreMatch(r,x.im);m.i=x.i;return m;}).filter(function(m){return m.score>0;}).sort(function(a,b){return b.score-a.score;});
+    return ms[0]||null;
+  }
+  function findImm(ref,titolo){
+    var list=arr('immobili');
+    for(var i=0;i<list.length;i++){var im=list[i];if(!im)continue;
+      if(ref&&(String(im.ref||'')===String(ref)||String(im.uuid||'')===String(ref)||String(im.id||'')===String(ref)))return {im:im,i:i};}
+    if(titolo){var t=norm(titolo);
+      for(var j=0;j<list.length;j++){var x=list[j];if(x&&t&&norm([x.tipo,x.comune,x.zona,x.indirizzo,x.ref].join(' ')).indexOf(t.split(' ').slice(0,3).join(' '))>=0)return {im:x,i:j};}}
+    return null;
+  }
+  function items(){
+    var out=[],hid=hidden(),og=oggi();
+    function push(o){
+      o.id=o.type+'|'+String(o.key||o.name).replace(/[^A-Za-z0-9_-]/g,'')+'|'+(o.date||'');
+      if(hid[o.id]&&hid[o.id]>og)return;
+      o.score=clamp(o.score);out.push(o);
+    }
+    /* Lead web aperti: freschezza + contatto + immobile */
+    arr('leadsWeb').forEach(function(l,i){
+      if(!l||l.eliminato||l.archiviato||l.convertedTo)return;
+      if(['convertito','chiuso','scartato'].indexOf(norm(l.stato))>=0)return;
+      var t=Date.parse(l.updatedAt||l.data||l.createdAt||''),ageH=isNaN(t)?999:Math.max(0,(Date.now()-t)/36e5);
+      var tel=l.tel||l.telefono||'',immTxt=l.immobile_titolo||l.immobile||'';
+      var found=findImm(l.immRef||l.ref,immTxt);
+      var score=45,plus=['lead aperto +45'],minus=[];
+      if(ageH<=4){score+=25;plus.push('entro SLA 4h +25');}
+      else if(ageH<=24){score+=15;plus.push('ultime 24h +15');}
+      else if(ageH>72){score-=10;minus.push('fermo da oltre 3 giorni -10');}
+      if(tel){score+=15;plus.push('telefono presente +15');}else{score-=15;minus.push('senza telefono -15');}
+      if(immTxt||found){score+=10;plus.push('immobile collegato +10');}
+      if(norm(l.stato)==='nuovo'||!l.stato){score+=5;plus.push('da lavorare +5');}
+      var nome=l.nome||l.cliente||l.email||'Lead web';
+      push({type:'Lead',key:l.id||l.uuid||i,name:nome,tel:tel,date:d10(l.data||l.createdAt),due:ageH<=24?og:d10(l.data||l.createdAt),
+        why:'Lead web da lavorare'+(l.fonte?' · '+l.fonte:'')+(ageH<999?' · arrivato da '+(ageH<1?'<1h':Math.round(ageH)+'h'):''),
+        imm:found?immLabel(found.im):immTxt,immIdx:found?found.i:null,score:score,plus:plus,minus:minus,
+        text:'Buongiorno'+(firstName(nome)?' '+firstName(nome):'')+', sono Vincenzo Carnicelli di Frimm Capital Casa Paestum. Ho ricevuto la sua richiesta'+(immTxt?' per '+immTxt:'')+'. La richiamo volentieri per darle tutte le informazioni: quando le è più comodo essere ricontattato? Grazie.'});
+    });
+    /* Richieste aperte con miglior match */
+    arr('richieste').forEach(function(r,i){
+      if(!r||r.eliminata||r.archiviata||r.archiviato)return;
+      if(['chiusa','archiviata','annullata','vendita','conclusa'].indexOf(norm(r.stato))>=0)return;
+      var m=bestMatch(r),tel=r.tel||r.telefono||'';
+      var due=d10(r.prossimaAzioneData||r.followup||r.dataFollowup||r.prossimoContatto);
+      var last=d10(r.ultimoContatto||r.dataUltimoContatto||r.data),lastG=last?giorni(last):null;
+      var score=m?Math.round(m.score*0.75):25,plus=m?['match '+m.score+'/100']:['richiesta aperta'],minus=m?m.minus.slice(0,3):['nessun match in portafoglio'];
+      if(m)plus=plus.concat(m.plus.slice(0,3));
+      if(due&&due<=og){score+=15;plus.push('follow-up dovuto +15');}
+      else if(!due){score+=5;plus.push('senza prossima azione +5');}
+      if(lastG!==null&&lastG<=-14){score+=8;plus.push('non sentito da '+Math.abs(lastG)+'g +8');}
+      if(tel)score+=5;else{score-=10;minus.push('senza telefono -10');}
+      if(norm(r.urg).indexOf('alta')>=0||norm(r.priorita).indexOf('alta')>=0){score+=10;plus.push('urgenza alta +10');}
+      var nome=r.nome||r.cliente||'Richiesta';
+      var immTxt=m?immLabel(m.im):'';
+      push({type:'Richiesta',key:r.uuid||r.id||i,name:nome,tel:tel,date:due||last,due:due||((m&&m.score>=70)?og:''),
+        why:([r.tipo,r.comune,r.zone].filter(Boolean).join(' · ')||'Richiesta aperta')+(r.bmax?' · budget '+eur(r.bmax):'')+(due?' · follow-up '+fmtD(due):' · senza prossima azione'),
+        imm:immTxt,immIdx:m?m.i:null,score:score,plus:plus,minus:minus,
+        text:'Buongiorno'+(firstName(nome)?' '+firstName(nome):'')+', sono Vincenzo Carnicelli di Frimm Capital Casa Paestum. '+(m?'In base alla sua richiesta ho selezionato questa opportunità: '+immTxt+'. Vuole che le invii i dettagli o fissiamo una visita? Quando le è più comodo?':'La ricontatto per la sua richiesta: sta ancora cercando '+(r.tipo||'casa')+(r.comune?' a '+r.comune:'')+'? Così le propongo solo soluzioni adatte. Grazie.')});
+    });
+    /* Visite: oggi, follow-up dovuti, recenti senza esito o con interesse alto */
+    arr('visite').forEach(function(v,i){
+      if(!v||v.eliminata)return;
+      var d=d10(v.data),fu=d10(v.followup||v.dataFollowup||(v.esitoStrutturato&&v.esitoStrutturato.followupData));
+      var es=v.esitoStrutturato||{},interesse=Number(es.interesse)||0;
+      var recente=d&&giorni(d)>=-14&&giorni(d)<=0;
+      if(!(d===og||(fu&&fu<=og)||(recente&&(!v.esito||interesse>=4))))return;
+      var tel=v.tel||v.telefono||'',found=findImm(v.immRef||v.ref,v.immTitolo);
+      var score=50,plus=[],minus=[];
+      if(d===og){score+=30;plus.push('visita oggi +30');}
+      if(fu&&fu<=og){score+=25;plus.push('follow-up dovuto +25');}
+      if(interesse>=4){score+=15;plus.push('interesse '+interesse+'/5 +15');}
+      else if(interesse&&interesse<=2){score-=10;minus.push('interesse basso '+interesse+'/5 -10');}
+      if(recente&&!v.esito){score+=8;plus.push('esito da registrare +8');}
+      if(tel)score+=5;else{score-=10;minus.push('senza telefono -10');}
+      var nome=v.cliente||'Cliente visita',immTxt=v.immTitolo||(found?immLabel(found.im):'');
+      push({type:'Visita',key:v.uuid||v.id||i,name:nome,tel:tel,date:fu||d,due:(d===og||(fu&&fu<=og))?og:(fu||d),
+        why:(d===og?'Visita oggi'+(v.ora?' alle '+v.ora:''):(fu&&fu<=og?'Follow-up visita dovuto '+fmtD(fu):'Visita recente '+fmtD(d)))+(v.esito?' · esito '+v.esito:' · esito da registrare'),
+        imm:immTxt,immIdx:found?found.i:null,score:score,plus:plus,minus:minus,
+        text:'Buongiorno'+(firstName(nome)?' '+firstName(nome):'')+', sono Vincenzo Carnicelli di Frimm Capital Casa Paestum. '+(d===og?'Le confermo la visita di oggi'+(v.ora?' alle '+v.ora:'')+(immTxt?' per '+immTxt:'')+'. A più tardi, grazie.':'La ricontatto dopo la visita'+(immTxt?' di '+immTxt:'')+': che impressione le ha fatto? Se vuole, valutiamo insieme i prossimi passi. Grazie.')});
+    });
+    /* Pratiche aperte: scadenze e prossima azione */
+    arr('pratiche').forEach(function(p,i){
+      if(!p||p.eliminata||p.archiviato)return;
+      if(['chiusa','archiviata','annullata','conclusa'].indexOf(norm(p.stato))>=0)return;
+      var dates=[['Scadenza proposta',p.scadProp],['Compromesso',p.dcompromesso||p.dataPreliminare],['Rogito',p.drogito||p.dataRogito],['Prossima azione',p.prossimaAzioneData||p.dataFollowup||p.followup]]
+        .map(function(x){return {label:x[0],date:d10(x[1]),days:giorni(x[1])};}).filter(function(x){return x.date;}).sort(function(a,b){return a.days-b.days;});
+      var next=dates[0]||null;
+      if(next&&next.days>60)return;
+      var azione=p.prossimaAzione||'';
+      if(!azione){
+        if(norm(p.stato)==='proposta'&&norm(p.esitoProp)!=='accettata')azione='Verificare accettazione proposta';
+        else if(!d10(p.drogito||p.dataRogito))azione='Fissare data rogito';
+        else if(!p.notaio)azione='Indicare/confermare notaio';
+        else azione='Aggiornare prossima azione';
+      }
+      var tel=p.telAcq||p.telefono||p.telVend||'';
+      var score=55,plus=['pratica aperta +55'],minus=[];
+      if(next&&next.days<0){score+=35;plus.push('scaduta da '+Math.abs(next.days)+'g +35');}
+      else if(next&&next.days===0){score+=32;plus.push('scade oggi +32');}
+      else if(next&&next.days<=7){score+=22;plus.push('entro 7 giorni +22');}
+      else if(next&&next.days<=30){score+=10;plus.push('entro 30 giorni +10');}
+      else if(!next){score+=5;minus.push('senza data chiave');}
+      if(norm(p.esitoProp)==='accettata'){score+=8;plus.push('proposta accettata +8');}
+      if(!tel){score-=8;minus.push('senza telefono -8');}
+      var nome=p.acquirente||p.venditore||p.descr||p.nome||'Pratica';
+      var found=findImm(p.immRef||p.ref,p.descr||p.immobile);
+      push({type:'Pratica',key:p.uuid||p.id||i,name:nome,tel:tel,date:next?next.date:'',due:next&&next.days<=7?og:(next?next.date:''),
+        why:(next?next.label+' '+fmtD(next.date):'Nessuna data chiave')+' · '+azione+(p.stato?' · '+p.stato:''),
+        imm:found?immLabel(found.im):(p.descr||''),immIdx:found?found.i:null,score:score,plus:plus,minus:minus,
+        text:'Buongiorno'+(firstName(nome)?' '+firstName(nome):'')+', sono Vincenzo Carnicelli di Frimm Capital Casa Paestum. La aggiorno sulla pratica: il prossimo passo è '+azione.toLowerCase()+'. Possiamo sentirci per definirlo? Grazie.'});
+    });
+    /* Incarichi in scadenza / proprietari fermi */
+    var visite=arr('visite');
+    immAttivi().forEach(function(x){
+      var im=x.im,fine=d10(im.incFine),fineG=fine?giorni(fine):null;
+      var inizio=d10(im.incInizio||im.dataIns),eta=inizio?Math.abs(giorni(inizio)):null;
+      var ultimaVisita='';
+      visite.forEach(function(v){if(!v)return;
+        var match=(im.ref&&String(v.immRef||'')===String(im.ref))||(im.uuid&&String(v.immRef||'')===String(im.uuid));
+        if(match&&d10(v.data)>ultimaVisita)ultimaVisita=d10(v.data);});
+      var fermoG=ultimaVisita?Math.abs(giorni(ultimaVisita)):eta;
+      var scadenza=fineG!==null&&fineG<=60;
+      var fermo=eta!==null&&eta>=60&&(fermoG===null||fermoG>=45);
+      if(!scadenza&&!fermo)return;
+      var tel=im.telefono||'',nome=im.proprietario||'Proprietario';
+      var score=45,plus=[],minus=[];
+      if(fineG!==null&&fineG<0){score+=35;plus.push('incarico scaduto +35');}
+      else if(fineG!==null&&fineG<=14){score+=28;plus.push('scade entro 14g +28');}
+      else if(fineG!==null&&fineG<=30){score+=18;plus.push('scade entro 30g +18');}
+      else if(fineG!==null&&fineG<=60){score+=8;plus.push('scade entro 60g +8');}
+      if(fermo){score+=15;plus.push('proprietario fermo '+(fermoG?fermoG+'g':'')+' +15');}
+      if(fine&&fine.slice(5)==='12-31'){score-=8;minus.push('31/12 possibile data default -8');}
+      if(tel)score+=5;else{score-=12;minus.push('senza telefono proprietario -12');}
+      push({type:'Incarico',key:im.uuid||im.ref||x.i,name:nome,tel:tel,date:fine,due:fineG!==null&&fineG<=14?og:(fine||''),
+        why:(scadenza?(fineG<0?'Incarico scaduto ':'Incarico in scadenza ')+fmtD(fine):'Proprietario da aggiornare')+(eta!==null?' · in gestione da '+eta+'g':'')+(ultimaVisita?' · ultima visita '+fmtD(ultimaVisita):' · nessuna visita collegata'),
+        imm:immLabel(im),immIdx:x.i,score:score,plus:plus,minus:minus,
+        text:'Buongiorno'+(firstName(nome)?' '+firstName(nome):'')+', sono Vincenzo Carnicelli di Frimm Capital Casa Paestum. '+(scadenza?'Il suo incarico per '+(immLabel(im)||'l’immobile')+' '+(fineG<0?'è scaduto il ':'scade il ')+fmtD(fine)+'. Possiamo sentirci per il rinnovo e rivedere insieme prezzo e strategia?':'La aggiorno sul suo immobile '+(immLabel(im)||'')+': possiamo sentirci per fare il punto su visite, richieste e strategia?')+' Grazie.'});
+    });
+    out.sort(function(a,b){return b.score-a.score||String(a.due||'9999').localeCompare(String(b.due||'9999'));});
+    return out;
+  }
+  function style(){
+    if(document.getElementById('v234-style'))return;
+    var st=document.createElement('style');st.id='v234-style';
+    st.textContent=[
+      '.v234{font-family:inherit;padding:11px;border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text);font-size:.86rem}',
+      '.v234 h2{margin:0;font-size:1.05rem}.v234 .sub{color:var(--text3);font-size:.79rem;margin:2px 0 8px;line-height:1.35}',
+      '.v234-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:7px 0}',
+      '.v234-tools input,.v234-tools select{min-height:34px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.84rem;max-width:100%}',
+      '.v234-tools input{flex:1 1 190px}.v234-kpis{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}',
+      '.v234-kpi{border:1px solid var(--border);border-radius:999px;padding:2px 9px;background:var(--bg);font-size:.76rem;font-weight:700}',
+      '.v234-row{display:flex;gap:7px;align-items:flex-start;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)}',
+      '.v234-row .main{flex:1;min-width:220px;line-height:1.32}.v234 .meta{display:block;color:var(--text3);font-size:.77rem;line-height:1.35}',
+      '.v234-score{font-weight:900;border:1px solid var(--border);border-radius:999px;padding:2px 8px;background:var(--bg);white-space:nowrap}',
+      '.v234-badge{font-size:.7rem;font-weight:800;border:1px solid var(--border);border-radius:999px;padding:1px 7px;background:var(--bg);white-space:nowrap}',
+      '.v234 .bad{color:#B91C1C}.v234 .warn{color:#B45309}.v234 .ok{color:#15803D}',
+      '.v234-empty{border:1px dashed var(--border);border-radius:8px;padding:10px;color:var(--text3);background:var(--bg)}',
+      '.v234-access{margin:0 0 8px}.v234-access button{width:100%}',
+      '@media(max-width:640px){.v234{padding:9px}.v234-row .main{min-width:160px}.v234-tools>*{flex:1 1 auto}}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+  function ensureSection(){
+    var sec=document.getElementById('sec-opportunita');
+    if(!sec){
+      sec=document.createElement('div');sec.className='section';sec.id='sec-opportunita';
+      var main=document.querySelector('.main')||document.body;main.appendChild(sec);
+    }
+    return sec;
+  }
+  function ensureNav(){
+    style();ensureSection();
+    var children=document.querySelector('[data-sb-children="oggi"]');
+    if(children&&!document.getElementById('v234-nav')){
+      var a=document.createElement('a');a.className='sb-item';a.id='v234-nav';a.setAttribute('data-go','richieste');
+      a.href='#';a.title='Centrale Opportunità: chi chiamare oggi e perché';
+      a.innerHTML='Opportunità<span class="sb-badge is-danger empty" id="v234-badge">0</span>';
+      a.addEventListener('click',function(e){e.preventDefault();window.__v234Open();});
+      var dash=children.querySelector('[data-go="dashboard"]');
+      if(dash&&dash.nextSibling)children.insertBefore(a,dash.nextSibling);else children.insertBefore(a,children.firstChild);
+    }
+    ['sec-richieste','sec-lead-web'].forEach(function(id){
+      var sec=document.getElementById(id);if(!sec||document.getElementById('v234-access-'+id))return;
+      var div=document.createElement('div');div.id='v234-access-'+id;div.className='v234-access';
+      div.innerHTML='<button class="btn btn-primary btn-sm" onclick="__v234Open()">Apri Centrale Opportunità · chi chiamare oggi</button>';
+      sec.insertBefore(div,sec.firstChild);
+    });
+    document.querySelectorAll('#sec-dashboard .v234,#sec-immobili .v234,#sec-clienti .v234,#sec-scheda-immobile .v234,#sec-scheda-cliente .v234')
+      .forEach(function(el){el.remove();});
+  }
+  function render(){
+    ensureNav();
+    var sec=ensureSection(),all=items();registry={};
+    all.forEach(function(o){registry[o.id]=o;});
+    var og=oggi();
+    var alta=all.filter(function(o){return o.score>=70;}).length;
+    var badge=document.getElementById('v234-badge');
+    if(badge){badge.textContent=alta;badge.classList.toggle('empty',!alta);}
+    var list=all.filter(function(o){
+      if(ui.mode==='oggi'&&!(o.due&&o.due<=og))return false;
+      if(ui.mode==='alta'&&o.score<70)return false;
+      if(ui.type!=='tutti'&&o.type!==ui.type)return false;
+      if(ui.q&&norm([o.type,o.name,o.why,o.imm,o.tel].join(' ')).indexOf(norm(ui.q))<0)return false;
+      return true;
+    });
+    var types=['Lead','Richiesta','Visita','Pratica','Incarico'];
+    var html='<div class="v234"><h2>Centrale Opportunità</h2>'
+      +'<div class="sub">Chi chiamare oggi, perché e con quale immobile. Punteggio trasparente dai dati presenti, non una promessa statistica. Nessun invio automatico.</div>'
+      +'<div class="v234-kpis"><span class="v234-kpi">'+all.length+' opportunità</span><span class="v234-kpi bad">'+alta+' alta priorità</span>'
+      +types.map(function(t){return '<span class="v234-kpi">'+all.filter(function(o){return o.type===t;}).length+' '+t+'</span>';}).join('')+'</div>'
+      +'<div class="v234-tools"><input placeholder="Cerca nome, immobile, zona, telefono" value="'+esc(ui.q)+'" oninput="__v234Set(\'q\',this.value)" aria-label="Cerca opportunità">'
+      +'<select onchange="__v234Set(\'mode\',this.value)" aria-label="Filtro opportunità">'
+      +'<option value="oggi"'+(ui.mode==='oggi'?' selected':'')+'>Oggi / scadute</option>'
+      +'<option value="alta"'+(ui.mode==='alta'?' selected':'')+'>Alta priorità 70+</option>'
+      +'<option value="tutte"'+(ui.mode==='tutte'?' selected':'')+'>Tutte</option></select>'
+      +'<select onchange="__v234Set(\'type\',this.value)" aria-label="Tipo opportunità"><option value="tutti">Tutti i tipi</option>'
+      +types.map(function(t){return '<option value="'+t+'"'+(ui.type===t?' selected':'')+'>'+t+'</option>';}).join('')+'</select>'
+      +(undoStack.length?'<button class="btn btn-outline btn-sm" onclick="__v234Undo()">Annulla ultima</button>':'')
+      +'<button class="btn btn-outline btn-sm" onclick="__v234Refresh()">Aggiorna</button></div>'
+      +(list.length?list.slice(0,60).map(function(o){
+          var id=esc(o.id);
+          return '<div class="v234-row"><span class="v234-score '+(o.score>=70?'bad':(o.score>=50?'warn':'ok'))+'">'+o.score+'/100</span>'
+            +'<span class="main"><b>'+esc(o.name)+'</b> <span class="v234-badge">'+esc(o.type)+'</span>'
+            +'<span class="meta">'+esc(o.why)+'</span>'
+            +(o.imm?'<span class="meta"><b>Immobile:</b> '+esc(o.imm)+'</span>':'')
+            +'<span class="meta"><span class="ok">'+esc(o.plus.join(', ')||'nessun punto forte')+'</span>'
+            +(o.minus.length?' · <span class="warn">'+esc(o.minus.join(', '))+'</span>':'')+'</span></span>'
+            +(o.tel?'<a class="btn btn-outline btn-sm" href="tel:'+esc(digits(o.tel))+'">Chiama</a>':'')
+            +(o.tel?'<button class="btn btn-primary btn-sm" onclick="__v234Action(\''+id+'\',\'wa\')">WhatsApp</button>':'')
+            +'<button class="btn btn-outline btn-sm" onclick="__v234Action(\''+id+'\',\'copy\')">Copia testo</button>'
+            +((o.type==='Lead'||o.type==='Richiesta'||o.type==='Visita')?'<button class="btn btn-outline btn-sm" onclick="__v234Action(\''+id+'\',\'visita\')">Fissa visita</button>':'')
+            +'<button class="btn btn-outline btn-sm" onclick="__v234Hide(\''+id+'\',\'done\')">Fatta</button>'
+            +'<button class="btn btn-outline btn-sm" onclick="__v234Hide(\''+id+'\',\'later\')">Rimanda</button></div>';
+        }).join('')
+        :'<div class="v234-empty"><b>Nessuna opportunità</b> con questi filtri. Prova “Tutte” o aggiorna dopo aver inserito lead, richieste, visite, pratiche o incarichi.</div>')
+      +'<div class="sub" style="margin-top:8px">Fatta/Rimanda nascondono solo in questo browser fino a domani. WhatsApp apre il testo pronto: invii tu.</div></div>';
+    if(sec.innerHTML!==html)sec.innerHTML=html;
+  }
+  window.__v234Open=function(){
+    ensureNav();render();
+    try{if(window.go)window.go('opportunita');}catch(e){}
+    var sec=ensureSection();
+    document.querySelectorAll('.section').forEach(function(s){s.classList.toggle('active',s===sec);});
+    sec.style.display='';
+    var title=document.getElementById('page-title');if(title)title.textContent='Centrale Opportunità';
+    var nav=document.getElementById('v234-nav');if(nav)nav.classList.add('active');
+    try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){}
+  };
+  window.__v234Set=function(k,v){ui[k]=v;render();};
+  window.__v234Refresh=function(){render();toast('Opportunità aggiornate');};
+  window.__v234Action=function(id,mode){
+    var o=registry[id]||items().filter(function(x){return x.id===id;})[0];if(!o)return;
+    if(mode==='copy'){copyText(o.text);return;}
+    if(mode==='wa'){
+      var n=waNum(o.tel);
+      if(n)window.open('https://wa.me/'+n+'?text='+encodeURIComponent(o.text),'_blank');
+      else toast('Telefono mancante: usa Copia testo','#DC2626');
+      return;
+    }
+    if(mode==='visita'){
+      try{
+        if(o.immIdx!==null&&o.immIdx!==undefined&&typeof window.openVisitaForImm==='function'){window.openVisitaForImm(o.immIdx);return;}
+        if(window.go)window.go('visite');
+        setTimeout(function(){if(typeof window.openVisita==='function')window.openVisita();},250);
+      }catch(e){toast('Apri Visite e crea la visita manualmente','#DC2626');}
+    }
+  };
+  window.__v234Hide=function(id,mode){
+    var h=hidden(),prev=h[id]||'';
+    h[id]=plusDays(1);saveHidden(h);
+    undoStack.push({id:id,prev:prev,label:mode==='done'?'Segnata fatta':'Rinviata a domani'});
+    render();toast((mode==='done'?'Segnata fatta per oggi. ':'Rinviata a domani. ')+'Puoi annullare.');
+  };
+  window.__v234Undo=function(){
+    var u=undoStack.pop();if(!u)return;
+    var h=hidden();if(u.prev)h[u.id]=u.prev;else delete h[u.id];saveHidden(h);
+    render();toast('Annullato: '+u.label.toLowerCase());
+  };
+  ensureNav();render();
+  var tries=0,timer=setInterval(function(){ensureNav();if(document.getElementById('sec-opportunita').classList.contains('active'))render();if(++tries>=40)clearInterval(timer);},1500);
+  try{new MutationObserver(function(muts){
+    var relevant=muts.some(function(m){var t=m.target;return t&&t.closest&&t.closest('#app-sidebar,#sec-richieste,#sec-lead-web')&&!t.closest('.v234,.v234-access');});
+    if(relevant)ensureNav();
+  }).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  console.info(LOG,'Centrale Opportunità attiva in #sec-opportunita');
+})();
