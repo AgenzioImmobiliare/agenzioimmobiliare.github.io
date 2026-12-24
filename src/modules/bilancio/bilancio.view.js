@@ -6677,3 +6677,70 @@ window.__ceInternals = {
   setInterval(tick,15000);
   console.info('[v236] Passkey impronta/volto pronta in Backup/Sicurezza e login');
 })();
+
+/* ═══ v237: accesso mobile diretto a impronta/volto ═══
+   Vincenzo sul telefono non trovava Backup: la voce è ora in cima al
+   menu mobile Altro e porta direttamente al pannello passkey v236. */
+(function(){
+  if(window.__v237BiometricMobilePatch) return; window.__v237BiometricMobilePatch=true;
+  function scrollToPanel(){
+    var tries=0;
+    var timer=setInterval(function(){
+      tries++;
+      var panel=document.getElementById('v236-passkey-panel');
+      var sec=document.getElementById('sec-backup');
+      if(panel&&sec&&sec.classList.contains('active')){
+        clearInterval(timer);
+        panel.scrollIntoView({behavior:'smooth',block:'start'});
+        var oldOutline=panel.style.outline,oldOffset=panel.style.outlineOffset;
+        panel.style.outline='3px solid #C9A84C';
+        panel.style.outlineOffset='3px';
+        setTimeout(function(){panel.style.outline=oldOutline;panel.style.outlineOffset=oldOffset;},1800);
+      }else if(tries>=20){
+        clearInterval(timer);
+      }
+    },150);
+  }
+  window.__v237OpenBiometric=function(){
+    try{if(typeof window.mobMoreClose==='function')window.mobMoreClose();}catch(e){}
+    if(typeof window.mobApriDesktop==='function'){
+      window.mobApriDesktop('backup');
+    }else{
+      document.body.classList.add('force-desktop');
+      document.body.classList.remove('force-mobile');
+      try{localStorage.setItem('_mobForce','desktop');}catch(e){}
+      try{if(typeof window.go==='function')window.go('backup');}catch(e){}
+    }
+    scrollToPanel();
+  };
+  function ensureMenuItem(){
+    document.querySelectorAll('#sec-dashboard #v237-biometric-menu,#sec-immobili #v237-biometric-menu,#sec-clienti #v237-biometric-menu')
+      .forEach(function(el){el.remove();});
+    var grid=document.querySelector('#mob-more-panel .mob-more-grid');
+    if(!grid||document.getElementById('v237-biometric-menu'))return !!grid;
+    var btn=document.createElement('button');
+    btn.type='button';
+    btn.id='v237-biometric-menu';
+    btn.className='mob-more-item';
+    btn.setAttribute('data-mob-section','impronta-volto');
+    btn.setAttribute('title','Attiva o gestisci sblocco con impronta o volto');
+    btn.setAttribute('aria-label','Impronta / volto');
+    btn.onclick=function(){window.__v237OpenBiometric();};
+    btn.innerHTML='<div class="mob-more-icon" style="background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#92400E;">'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      +'<path d="M12 11a3 3 0 0 1 3 3c0 2.5-.5 4.5-1.5 6"/><path d="M9 14a3 3 0 0 1 6 0c0 3-.7 5.3-2 7"/>'
+      +'<path d="M6.3 8.7A8 8 0 0 1 20 12c0 2-.2 4-.7 5.7"/><path d="M4.7 15.3c-.5-1-.7-2.1-.7-3.3a8 8 0 0 1 2-5.3"/>'
+      +'<path d="M12 8a4 4 0 0 1 4 4c0 3.5-.8 6.2-2.4 8.2"/><path d="M8 12a4 4 0 0 1 1.2-2.8"/>'
+      +'</svg></div><span>Impronta / volto</span>';
+    grid.insertBefore(btn,grid.firstChild);
+    return true;
+  }
+  ensureMenuItem();
+  var tries=0,timer=setInterval(function(){
+    if(ensureMenuItem()||++tries>=40)clearInterval(timer);
+  },250);
+  document.addEventListener('click',function(e){
+    if(e.target&&e.target.closest&&e.target.closest('#mob-nav-more-btn'))setTimeout(ensureMenuItem,0);
+  },true);
+  console.info('[v237] Voce mobile Impronta / volto pronta nel menu Altro');
+})();
