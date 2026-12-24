@@ -23,9 +23,10 @@
      REDDITO −  IMPOSTE E CONTRIBUTI  =  UTILE NETTO
 
    TRE VISTE (scelta di Enzo, 14 set): Effettivo / Provvisorio / Confronto.
-     EFFETTIVO    solo ciò che è registrato
+     EFFETTIVO    solo ciò che è registrato e già maturato (data <= oggi)
      PROVVISORIO  effettivo + pipeline (proposte accettate e in corso)
-                  + le voci manuali marcate "previsto"
+                  + voci manuali "previsto" e voci/provvigioni registrate
+                    con data futura (v252, decisione di Vincenzo)
 
    CHI È ENZO: collaboratore. Il ricavo è la QUOTA AGENTE, non il totale
    della provvigione (quello è il volume generato per l'agenzia).
@@ -55,6 +56,13 @@ function _ceAnno(v){
   return m ? +m[1] : null;
 }
 function _ceArr(n){ return Math.round(n*100)/100; }
+function _ceDataISO(v){
+  var o = objCeData(v);
+  return o ? o.anno + '-' + String(o.mese).padStart(2,'0') + '-' + String(o.giorno).padStart(2,'0') : '';
+}
+/* v252: una voce/provvigione registrata con data futura non è ancora
+   effettiva: resta in Provvisorio finché la data non arriva. */
+function _ceFutura(v){ var d = _ceDataISO(v); return !!d && d > _ceOggiISO(); }
 /* come _ceAnno ma restituisce anche mese e giorno, per i conti sui giorni */
 function objCeData(v){
   var m = String(v||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -261,19 +269,33 @@ function ceCalcola(anno){
   /* RICAVI EFFETTIVI — quota agente sulle provvigioni datate nell'anno */
   var prov = Array.isArray(D.provvigioni) ? D.provvigioni : [];
   var quote = 0, quoteCassa = 0, quoteCassaNetta = 0, totali = 0, tratt = 0, trattCassa = 0, n = 0;
-  var detQuote = [], detTratt = [], restiTot = 0;
+  var quotePrev = 0, totaliPrev = 0, trattPrev = 0, nPrev = 0;
+  var detQuote = [], detTratt = [], restiTot = 0, detQuotePrev = [], detTrattPrev = [];
   (PRO === 'titolare' ? [] : prov).forEach(function(p){
     if(!p || _ceAnno(p.data) !== anno) return;
     if(!_ceProvDiAgente(p, AG)) return;
     var tot = _ceN(p.totale) || (_ceN(p.quotaA) + _ceN(p.quotaV));
     var lordo = _ceN(p.quotaAgenteLordo) || _ceN(p.quotaAgente);
     var netto = _ceN(p.quotaAgenteNetto);
-    quote += lordo; totali += tot; n++;
     /* [15 set 2026] Il riferimento da solo non basta a riconoscere l'affare:
        ci vuole il nome. Acquirente e venditore quando ci sono entrambi. */
     var nomi = [p.acquirente, p.venditore].filter(function(x){ return x && String(x).trim(); }).join(' / ');
     var etich = p.descr || 'provvigione';
     if(nomi) etich = (p.descr ? p.descr + ' · ' : '') + nomi;
+    if(_ceFutura(p.data)){
+      /* v252: registrata ma non ancora maturata -> solo Provvisorio,
+         fuori da Effettivo, cassa e da-incassare finché la data arriva. */
+      quotePrev += lordo; totaliPrev += tot; nPrev++;
+      if(lordo > 0) detQuotePrev.push({et:etich, imp:_ceArr(lordo), data:p.data,
+        nota:'provvigione ' + _ceE(tot) + ' · data futura, solo Provvisorio'});
+      if(lordo > netto && netto > 0){
+        trattPrev += (lordo - netto);
+        detTrattPrev.push({et:etich, imp:_ceArr(lordo - netto), data:p.data, nota:'data futura, solo Provvisorio'});
+      }
+      if(lordo <= 0) R.avvisi.push('Provvigione senza quota agente: ' + (p.descr || p.acquirente || '?'));
+      return;
+    }
+    quote += lordo; totali += tot; n++;
     /* [15 set 2026] QUANTO TI È DAVVERO ARRIVATO. Prima usavo agtIncassato
        come interruttore: o tutta la quota o niente. Un acconto di 1.000 su
        2.100 spariva del tutto. Il gestionale tiene le righe di pagamento
@@ -371,6 +393,11 @@ function ceCalcola(anno){
   R.daIncassare = _ceArr(restiTot);
   agg('eff', 'ricavi', 'Quote agente su provvigioni', _ceArr(quote), n + ' provvigioni', detQuote);
   agg('eff', 'struttura', 'Trattenute ufficio', _ceArr(tratt), 'sul tuo compenso', detTratt);
+  R.quoteAgenteFuture = _ceArr(quotePrev); R.quanteProvFuture = nPrev;
+  agg('prev', 'ricavi', 'Quote agente su provvigioni (data futura)', _ceArr(quotePrev),
+      nPrev + ' provvigioni registrate con data futura · solo Provvisorio', detQuotePrev);
+  agg('prev', 'struttura', 'Trattenute ufficio (data futura)', _ceArr(trattPrev),
+      'su provvigioni con data futura · solo Provvisorio', detTrattPrev);
 
   /* la percentuale che ti spetta, ricavata dai TUOI affari */
   if(totali > 0 && quote > 0){ R.percAgente = _ceArr(quote/totali*100); R.percDaStorico = true; }
@@ -384,7 +411,8 @@ function ceCalcola(anno){
        Limite dei dati: per venditore e acquirente il gestionale sa solo SE
        hanno pagato (modalità compilata), non quando né se in parte. */
     var tTot = 0, tCosto = 0, tN = 0, tInc = 0, tDaInc = 0, tPagAg = 0, tDaPagAg = 0;
-    var detRic = [], detCosto = [];
+    var tTotPrev = 0, tCostoPrev = 0, tNPrev = 0;
+    var detRic = [], detCosto = [], detRicPrev = [], detCostoPrev = [];
     prov.forEach(function(p){
       if(!p || _ceAnno(p.data) !== anno) return;
       var tot = _ceN(p.totale) || (_ceN(p.quotaA) + _ceN(p.quotaV));
@@ -397,6 +425,16 @@ function ceCalcola(anno){
       var ag = null;
       try{ if(typeof window._agenteDi === 'function') ag = window._agenteDi(p); }catch(e){}
       var agNome = (ag && ag.nome) ? ag.nome : '';
+      if(_ceFutura(p.data)){
+        /* v252: solo Provvisorio finché la data non arriva. */
+        tTotPrev += tot; tCostoPrev += costo; tNPrev++;
+        if(tot > 0) detRicPrev.push({et:etich, imp:_ceArr(tot), data:p.data,
+          nota:(agNome ? 'agente ' + agNome + ' · ' : '') + 'data futura, solo Provvisorio'});
+        if(costo > 0) detCostoPrev.push({et:etich, imp:_ceArr(costo), data:p.data,
+          nota:(agNome || 'agente') + ' · data futura, solo Provvisorio'});
+        if(tot > 0 && lordo <= 0) R.avvisi.push('Provvigione senza quota agente: ' + etich);
+        return;
+      }
       /* incassato dai clienti */
       var qV = _ceN(p.quotaV), qA = _ceN(p.quotaA);
       var dovCli = (qV + qA > 0) ? (qV + qA) : tot;
@@ -440,6 +478,11 @@ function ceCalcola(anno){
     agg('eff', 'ricavi', 'Provvigioni', R.gci, tN + ' provvigioni · importo intero', detRic);
     agg('eff', 'agenti', 'Quote nette degli agenti', R.quoteAgente,
         'quello che spetta agli agenti, trattenute escluse', detCosto);
+    R.quoteAgenteFuture = _ceArr(tCostoPrev); R.quanteProvFuture = tNPrev;
+    agg('prev', 'ricavi', 'Provvigioni (data futura)', _ceArr(tTotPrev),
+        tNPrev + ' provvigioni registrate con data futura · solo Provvisorio', detRicPrev);
+    agg('prev', 'agenti', 'Quote nette degli agenti (data futura)', _ceArr(tCostoPrev),
+        'su provvigioni con data futura · solo Provvisorio', detCostoPrev);
     /* la parte del volume che va agli agenti: serve a stimare il costo delle
        trattative in corso */
     if(tTot > 0 && tCosto > 0){ R.percAgente = _ceArr(tCosto/tTot*100); R.percDaStorico = true; }
@@ -710,8 +753,9 @@ function ceCalcola(anno){
                           + R.cassa.pagatoAgenti);
   R.cassa.saldo = _ceArr(R.cassa.incassato - R.cassa.uscito);
 
-  /* VOCI MANUALI — quelle "effettive" entrano in entrambe le viste,
-     quelle "previste" solo nel provvisorio */
+  /* VOCI MANUALI — quelle "effettive" già maturate entrano in entrambe
+     le viste; "previste" e registrate con data futura (v252) solo nel
+     Provvisorio finché la data non arriva. */
   _ceVociAnno(anno).forEach(function(v){
     if(!_ceContaPerMe(v, PRO, AG)) return;
     var imp = _ceN(v.importo);
@@ -721,11 +765,13 @@ function ceCalcola(anno){
        altro dispositivo) faceva fallire tutto il calcolo: va dove la
        metterebbe l'eliminazione della sezione, fra le spese di struttura */
     if(!R.eff[sez]) sez = 'struttura';
-    var dove = (v.natura === 'previsto') ? 'prev' : 'eff';
-    agg(dove, sez, v.etichetta || '(senza nome)', imp,
-        (v.natura === 'previsto' ? 'voce prevista' : 'voce inserita a mano'),
+    var futura = (v.natura !== 'previsto' && _ceFutura(v.data));
+    var dove = (v.natura === 'previsto' || futura) ? 'prev' : 'eff';
+    var notaVoce = (v.natura === 'previsto' ? 'voce prevista'
+      : (futura ? 'registrata con data futura · solo Provvisorio' : 'voce inserita a mano'));
+    agg(dove, sez, v.etichetta || '(senza nome)', imp, notaVoce,
         [{et:(v.etichetta || '(senza nome)'), imp:_ceArr(imp), data:String(v.data || '').slice(0,10),
-          nota:(v.natura === 'previsto' ? 'voce prevista' : 'voce inserita a mano')}]);
+          nota:notaVoce}]);
     /* l'id resta attaccato alla riga: serve a poterla modificare o eliminare
        direttamente dal prospetto, senza andarla a cercare nel form */
     var arr = R[dove][sez].righe;
@@ -741,15 +787,15 @@ function ceCalcola(anno){
   });
 
   /* [16 set 2026] VOCI A MANO NEL DOCUMENTO DI CASSA. Scelta di Enzo: una
-     voce "già registrata" vale come PAGATA (o incassata) ed entra fra i
-     movimenti; le "previste" restano fuori. Le entrate si sommano
+     voce "già registrata" e già maturata vale come PAGATA (o incassata)
+     ed entra fra i movimenti; "previste" e future restano fuori (v252). Le entrate si sommano
      all'entrato, le uscite all'uscito; quelle negli anticipi seguono la
      regola degli anticipi: fuori dall'uscito, dentro gli anticipati e fra
      le partite da recuperare. */
   R.cassa.aMano = {};
   _ceVociAnno(anno).forEach(function(v){
     if(!_ceContaPerMe(v, PRO, AG)) return;
-    if(v.natura === 'previsto') return;
+    if(v.natura === 'previsto' || _ceFutura(v.data)) return;
     var imp = _ceN(v.importo);
     if(!imp) return;
     var sez = v.sezione || 'struttura';
@@ -876,7 +922,7 @@ function ceCalcola(anno){
   R.totEff  = tot('eff');
   R.totPrev = tot('prev');
 
-  if(!R.quanteProv) R.avvisi.push('Nessuna provvigione datata ' + anno);
+  if(!R.quanteProv && !R.quanteProvFuture) R.avvisi.push('Nessuna provvigione datata ' + anno);
   if(!Object.keys(perTipo).length) R.avvisi.push('Nessuna spesa registrata nel ' + anno);
   if(!qT) R.avvisi.push('Nessun F24 con scadenza nel ' + anno);
 
@@ -1286,7 +1332,7 @@ function _ceColonna(R, titolo, sezioni, vista, conPrev, tinta){
       nascoste.forEach(function(x){ totN += _ceN(x.imp); });
       avvisoPrev = '<div class="ce-vuoto ce-vuoto-prev" onclick="_ceVaiVista(\'provvisorio\')" '
         + 'title="Apri il conto provvisorio">'
-        + (nascoste.length === 1 ? '1 voce prevista' : nascoste.length + ' voci previste')
+        + (nascoste.length === 1 ? '1 voce prevista/futura' : nascoste.length + ' voci previste/future')
         + ' (' + _ceE(_ceArr(totN)) + ') — '
         + (nascoste.length === 1 ? 'visibile' : 'visibili') + ' nel Provvisorio</div>';
     }
@@ -1980,7 +2026,7 @@ function _ceFormDiv(sez){
     + '<button class="btn btn-outline btn-sm" onclick="_ceChiudiForm()">Annulla</button>'
     + '</div>'
     + '<div style="font-size:0.73rem;color:var(--text3);margin-top:6px">'
-    + '"Prevista" compare solo nel conto provvisorio; "già registrata" in tutti e due e, '
+    + '"Prevista" compare solo nel conto provvisorio; "già registrata" con data futura resta solo nel Provvisorio finché la data non arriva, poi in tutti e due e, '
     + 'come pagata o incassata, anche in Incassi e pagamenti. '
     + 'La data decide anno e mese; lasciala vuota solo per una voce annuale senza mese.</div>'
     + _ceElencoVoci(sez)
@@ -2006,7 +2052,8 @@ function _ceElencoVoci(sez){
         return '<div style="display:flex;align-items:center;gap:8px;padding:3px 0">'
           + '<span style="flex:1">' + (v.data ? _ceData(v.data) + ' · ' : '') + _ceEsc(v.etichetta) + ' — ' + _ceE(_ceN(v.importo))
           + ' <span style="color:var(--text3)">in ' + _ceEsc(_ceNomeSez(v.sezione||'struttura')) + '</span>'
-          + (v.natura === 'previsto' ? ' <span style="color:#A16207">(prevista)</span>' : '')
+          + (v.natura === 'previsto' ? ' <span style="color:#A16207">(prevista)</span>'
+             : (_ceFutura(v.data) ? ' <span style="color:#A16207">(futura · solo Provvisorio)</span>' : ''))
           + ' <span style="color:var(--text3)">· ' + _ceEsc(_ceChiEtichetta(v)) + '</span>' + '</span>'
           + '<button class="btn btn-outline btn-sm" style="padding:1px 8px;font-size:0.72rem" '
           + 'onclick="_ceModificaVoce(\'' + v.id + '\')">Modifica</button>'
@@ -3203,7 +3250,7 @@ window.__ceInternals = {
   annoSel:function(){ return _ceAnnoSel; }, editId:function(){ return _ceEditId; },
   doc:function(){ return _ceDoc; }, vista:function(){ return _ceVista; },
   prospettiva:function(){ return _ceProsEff(); }, formSez:function(){ return _ceFormSez; },
-  calcola:ceCalcola, contaPerMe:_ceContaPerMe
+  calcola:ceCalcola, contaPerMe:_ceContaPerMe, futura:_ceFutura, dataISO:_ceDataISO
 };
 
 })();
@@ -3416,6 +3463,10 @@ window.__ceInternals = {
   var _ceE=CE.e||function(v){return String(v);};
   var _ceArr=CE.arr||function(v){return Math.round(v*100)/100;};
   var _ceOggiISO=CE.oggiISO||function(){return new Date().toISOString().slice(0,10);};
+  var _ceFutura=CE.futura||function(v){var d=String(v||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d>_ceOggiISO();};
+  function statoVoceBilancio(v){
+    return v.natura==='previsto'?'Prevista':(_ceFutura(v.data)?'Futura':'Registrata');
+  }
   var ceDisegna=CE.disegna||function(){ if(window.ceDisegnaPub) window.ceDisegnaPub(); };
   function ceAnno(){ try{return CE.annoSel?CE.annoSel():new Date().getFullYear();}catch(e){return new Date().getFullYear();} }
   function ceEditId(){ try{return CE.editId?CE.editId():null;}catch(e){return null;} }
@@ -3676,7 +3727,8 @@ window.__ceInternals = {
     var t={agenzia:{entrate:0,uscite:0,n:0},personale:{entrate:0,uscite:0,n:0},unico:{entrate:0,uscite:0,n:0}};
     var sezioni={}; try{ _ceSezioni().forEach(function(s){sezioni[s.id]=s.lato;}); }catch(e){}
     var voci=[]; try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata;}); }catch(e){}
-    var inclusaVista=function(v){ return conPrev || v.natura!=='previsto'; };
+    /* v252: registrate con data futura solo in Provvisorio */
+    var inclusaVista=function(v){ return conPrev || (v.natura!=='previsto' && !_ceFutura(v.data)); };
     var latoVoce=function(v){ return sezioni[v.sezione]==='entrate'?'entrate':'uscite'; };
     /* Personale: solo voci manuali personali + costi fissi personali.
        Le scadenze future e le voci previste entrano solo in Provvisorio. */
@@ -3789,7 +3841,7 @@ window.__ceInternals = {
         var lato=sezioni[v.sezione]==='entrate'?'entrate':'uscite';
         push(regDataISO(v.data,anno),v.etichetta,_ceNomeSez(v.sezione||'struttura'),
           lato==='entrate'?v.importo:0,lato==='uscite'?v.importo:0,
-          v.natura==='previsto'?'Prevista':'Registrata','Personale');
+          statoVoceBilancio(v),'Personale');
       });
       _ceCF().forEach(function(c){
         if(c.categoria!=='personali') return;
@@ -3812,12 +3864,13 @@ window.__ceInternals = {
         var tot=_ceN(p.totale)||(_ceN(p.quotaA)+_ceN(p.quotaV));
         var lordo=_ceN(p.quotaAgenteLordo)||_ceN(p.quotaAgente);
         var netto=_ceN(p.quotaAgenteNetto);
+        var statoProv=data>oggi?'Futura':'Registrata'; /* v252 */
         if(prosp==='titolare'){
-          push(data,et,'Provvigioni',tot,0,'Registrata');
-          push(data,et,'Compensi agenti',0,netto>0?netto:lordo,'Registrata');
+          push(data,et,'Provvigioni',tot,0,statoProv);
+          push(data,et,'Compensi agenti',0,netto>0?netto:lordo,statoProv);
         }else if(regProvDiAgente(p,ag)){
-          push(data,et,'Provvigioni',lordo,0,'Registrata');
-          if(lordo>netto&&netto>0) push(data,'Trattenuta ufficio · '+et,'Trattenute ufficio',0,lordo-netto,'Registrata');
+          push(data,et,'Provvigioni',lordo,0,statoProv);
+          if(lordo>netto&&netto>0) push(data,'Trattenuta ufficio · '+et,'Trattenute ufficio',0,lordo-netto,statoProv);
         }
       });
       (Array.isArray(D.altriIncassi)?D.altriIncassi:[]).forEach(function(a){
@@ -3876,7 +3929,7 @@ window.__ceInternals = {
         var lato=sezioni[v.sezione]==='entrate'?'entrate':'uscite';
         push(regDataISO(v.data,anno),v.etichetta,_ceNomeSez(v.sezione||'struttura'),
           lato==='entrate'?v.importo:0,lato==='uscite'?v.importo:0,
-          v.natura==='previsto'?'Prevista':'Registrata');
+          statoVoceBilancio(v));
       });
     }
     rows.sort(function(a,b){
@@ -4172,7 +4225,7 @@ window.__ceInternals = {
       n:registroRows.length};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata;}); }catch(e){}
-    var sig=['v251',anno,doc,vista,vistaBilancio,prosp,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
+    var sig=['v252',anno,doc,vista,vistaBilancio,prosp,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
       registroRows.map(function(r){return [r.data,r.descrizione,r.categoria,r.entrata,r.uscita,r.saldo].join(':');}).join(','),
       voci.map(function(v){return [v.id,v.etichetta,v.importo,v.sezione,v.data,v.natura,v.ambito,v.categoriaSpesa,v.ricorrenza,v.costoFissoId].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
@@ -4208,7 +4261,7 @@ window.__ceInternals = {
         +g.voci.map(function(v){
           var amb=ambitoVoce(v);
           return '<div class="ce-rd-row"><span class="main"><b>'+esc(v.etichetta||'(senza nome)')+'</b> · '+_ceE(Math.abs(_ceN(v.importo)))
-            +'<span class="meta">'+(v.data?esc(String(v.data).slice(0,10))+' · ':'')+(v.natura==='previsto'?'Prevista':'Già registrata')
+            +'<span class="meta">'+(v.data?esc(String(v.data).slice(0,10))+' · ':'')+(v.natura==='previsto'?'Prevista':(_ceFutura(v.data)?'Registrata · futura (solo Provvisorio)':'Già registrata'))
             +(v.categoriaSpesa?' · '+esc(v.categoriaSpesa):'')+(v.ricorrenza?' · '+esc(v.ricorrenza):'')+'</span></span>'
             +'<span class="ce-rd-badge">'+(amb==='agenzia'?'Agenzia':'Personale')+'</span>'
             +(v.costoFissoId?'<span class="ce-rd-badge" style="color:#15803D">Ricorrente attiva</span>'
@@ -4218,7 +4271,8 @@ window.__ceInternals = {
         }).join('')+'</div>';
     }).join('');
     var sezioniLato={}; try{ _ceSezioni().forEach(function(x){sezioniLato[x.id]=x.lato;}); }catch(e){}
-    var ultimiHtml=voci.slice().sort(function(a,b){
+    /* v252: niente movimenti anticipati in Ultimi movimenti */
+    var ultimiHtml=voci.filter(function(v){return !_ceFutura(v.data);}).slice().sort(function(a,b){
       return String(b.data||'').localeCompare(String(a.data||''))
         || ((b._modificata||0)-(a._modificata||0));
     }).slice(0,8).map(function(v){
@@ -4237,7 +4291,7 @@ window.__ceInternals = {
       var mesi=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
       var totRegE=registroRowsFiltrati.reduce(function(x,r){return x+r.entrata;},0);
       var totRegU=registroRowsFiltrati.reduce(function(x,r){return x+r.uscita;},0);
-      registroHtml='<div class="ce-rd-groups"><div class="ce-reg-head"><span class="tit">Registro contabile</span><span class="anno">Anno '+anno+'</span><span class="meta">'+registroRowsFiltrati.length+' movimenti · previste incluse, pipeline senza data escluso</span></div>'
+      registroHtml='<div class="ce-rd-groups"><div class="ce-reg-head"><span class="tit">Registro contabile</span><span class="anno">Anno '+anno+'</span><span class="meta">'+registroRowsFiltrati.length+' movimenti · previste e future incluse e marcate, pipeline senza data escluso</span></div>'
         +'<div class="ce-reg-tools"><input id="ce-reg-q" class="finput cerca" type="search" placeholder="Cerca descrizione o categoria" value="'+esc(registroFiltro.q)+'" oninput="__ceRegistroFiltro(\'q\',this.value)">'
         +'<select class="fselect" onchange="__ceRegistroFiltro(\'mese\',this.value)"><option value="">Tutti i mesi</option>'
         +mesi.map(function(m,i){var v=String(i+1).padStart(2,'0');return '<option value="'+v+'"'+(registroFiltro.mese===v?' selected':'')+'>'+m+'</option>';}).join('')+'</select>'
@@ -4247,7 +4301,7 @@ window.__ceInternals = {
         +'<button class="btn btn-outline btn-sm" onclick="__ceRegistroStampa()">Stampa / PDF</button></div>'
         +'<div class="ce-reg-scroll"><table class="ce-reg"><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="n h-ent">Entrata</th><th class="n h-usc">Uscita</th><th class="n">Saldo progressivo</th></tr></thead><tbody>'
         +(registroRowsFiltrati.length?registroRowsFiltrati.map(function(r){
-          return '<tr><td class="data">'+esc(r.data)+'</td><td class="desc"><b>'+esc(r.descrizione)+'</b>'+'<span class="ce-reg-stato">'+esc(r.ambito)+'</span>'+(r.stato?'<span class="ce-reg-stato'+(r.stato==='Prevista'?' prev':'')+'">'+esc(r.stato)+'</span>':'')+'</td><td class="cat">'+esc(r.categoria)+'</td><td class="n ce-reg-pos">'+(r.entrata?'+'+_ceE(r.entrata):'—')+'</td><td class="n ce-reg-neg">'+(r.uscita?'−'+_ceE(r.uscita):'—')+'</td><td class="n saldo '+(r.saldo>=0?'pos':'neg')+'"><span>'+(r.saldo<0?'−':'')+_ceE(Math.abs(r.saldo))+'</span></td></tr>';
+          return '<tr><td class="data">'+esc(r.data)+'</td><td class="desc"><b>'+esc(r.descrizione)+'</b>'+'<span class="ce-reg-stato">'+esc(r.ambito)+'</span>'+(r.stato?'<span class="ce-reg-stato'+((r.stato==='Prevista'||r.stato==='Futura')?' prev':'')+'">'+esc(r.stato)+'</span>':'')+'</td><td class="cat">'+esc(r.categoria)+'</td><td class="n ce-reg-pos">'+(r.entrata?'+'+_ceE(r.entrata):'—')+'</td><td class="n ce-reg-neg">'+(r.uscita?'−'+_ceE(r.uscita):'—')+'</td><td class="n saldo '+(r.saldo>=0?'pos':'neg')+'"><span>'+(r.saldo<0?'−':'')+_ceE(Math.abs(r.saldo))+'</span></td></tr>';
         }).join(''):'<tr><td colspan="6" class="ce-rd-empty">Nessun movimento con questi filtri.</td></tr>')
         +'</tbody><tfoot><tr><td colspan="3">Totali selezione</td><td class="n">'+_ceE(totRegE)+'</td><td class="n">'+_ceE(totRegU)+'</td><td class="n">'+_ceE(totRegE-totRegU)+'</td></tr></tfoot></table></div></div>';
     }
@@ -4290,7 +4344,7 @@ window.__ceInternals = {
     corpo.classList.toggle('ce-registro-on',vistaBilancio==='registro');
     if(registroFocusQ){ registroFocusQ=false; var qEl=document.getElementById('ce-reg-q');
       if(qEl){ qEl.focus(); try{qEl.setSelectionRange(qEl.value.length,qEl.value.length);}catch(e){} } }
-    console.info(LOG,'bilancio v251 unico: Effettivo/Provvisorio/Registro/Confronto',doc,vistaBilancio);
+    console.info(LOG,'bilancio v252 unico: Effettivo/Provvisorio/Registro/Confronto',doc,vistaBilancio);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */
@@ -5798,7 +5852,7 @@ window.__ceInternals = {
           var lato=(sezioni[v.sezione]&&sezioni[v.sezione].lato)||'uscite';
           var cat=v.categoriaSpesa||(sezioni[v.sezione]&&sezioni[v.sezione].nome)||v.sezione||'altro';
           return '<div class="v231-row"><span class="main"><b>'+esc(v.etichetta||'(senza descrizione)')+'</b> · '+(lato==='entrate'?'+':'−')+eur(Math.abs(Number(v.importo)||0))
-            +'<span class="meta">'+fmtD(v.data)+' · '+esc(cat)+' · '+(ambitoVoce(v)==='agenzia'?'Agenzia':'Personale')+' · '+(v.natura==='previsto'?'Prevista':'Già registrata')+(v.ricorrenza&&v.ricorrenza!=='unica'?' · '+esc(v.ricorrenza):'')+'</span></span>'
+            +'<span class="meta">'+fmtD(v.data)+' · '+esc(cat)+' · '+(ambitoVoce(v)==='agenzia'?'Agenzia':'Personale')+' · '+(v.natura==='previsto'?'Prevista':(_ceFutura(v.data)?'Registrata · futura':'Già registrata'))+(v.ricorrenza&&v.ricorrenza!=='unica'?' · '+esc(v.ricorrenza):'')+'</span></span>'
             +(v.id?'<button type="button" class="btn btn-outline btn-sm" data-ce-id="'+esc(v.id)+'" onclick="__ceRdModificaVoce(this.dataset.ceId)">Modifica</button>':'')+'</div>';
         }).join(''):'<div class="v231-empty"><b>Nessuna voce</b> con questi filtri per il '+esc(anno)+'.</div>');
     var anchor=document.getElementById('ce-separato');
@@ -7905,4 +7959,60 @@ window.__ceInternals = {
   },30*60000);
   var tries=0,timer=setInterval(function(){render();if(++tries>=40)clearInterval(timer);},1500);
   console.info('[v242] Widget Android: pannello token/snapshot in Backup');
+})();
+
+/* ═══ v252: Statistiche Generali, incarichi in scadenza entro 30 giorni.
+   Override nel modulo (monolite non toccato): il conteggio originale
+   includeva anche scadenze già passate; qui contano solo oggi..+30. */
+(function(){
+  if(window.__v252StatsPatch) return; window.__v252StatsPatch=true;
+  function dataISO(v){
+    var x=String(v||'').trim();
+    var m=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if(m) return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+    m=x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if(m) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+    return '';
+  }
+  function isoLocale(d){
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function conta(){
+    var oggi=new Date(); oggi.setHours(0,0,0,0);
+    var limite=new Date(oggi); limite.setDate(limite.getDate()+30);
+    var da=isoLocale(oggi), a=isoLocale(limite);
+    var immobili=(window.D&&Array.isArray(D.immobili))?D.immobili:[];
+    return immobili.filter(function(im){
+      var d=im?dataISO(im.incFine):'';
+      return !!d&&d>=da&&d<=a;
+    }).length;
+  }
+  window.__v252IncScadenzaCount=conta;
+  function correggi(){
+    var cnt=document.getElementById('stats-container'); if(!cnt) return;
+    var n=conta();
+    var label=null;
+    cnt.querySelectorAll('div').forEach(function(el){
+      if(!label&&el.children.length===0&&el.textContent.trim()==='Inc. in Scadenza') label=el;
+    });
+    if(!label) return;
+    var valore=label.nextElementSibling;
+    if(valore&&valore.textContent!==String(n)) valore.textContent=String(n);
+    var colore=n>0?'var(--red-l)':'var(--green-l)';
+    if(valore) valore.style.color=colore;
+    var card=label.closest?label.closest('.card'):null;
+    if(card) card.style.borderTopColor=colore;
+  }
+  function wrap(){
+    var fn=window.renderStatistiche;
+    if(typeof fn==='function'&&!fn.__v252){
+      var wrapped=function(){ var r=fn.apply(this,arguments); correggi(); return r; };
+      wrapped.__v252=true;
+      try{ window.renderStatistiche=wrapped; }catch(e){}
+    }
+    correggi();
+  }
+  wrap();
+  var tries=0,timer=setInterval(function(){ wrap(); if(++tries>=40) clearInterval(timer); },1500);
+  console.info('[v252] Statistiche: incarichi in scadenza solo oggi..+30 giorni');
 })();
