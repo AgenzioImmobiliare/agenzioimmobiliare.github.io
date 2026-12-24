@@ -8016,3 +8016,263 @@ window.__ceInternals = {
   var tries=0,timer=setInterval(function(){ wrap(); if(++tries>=40) clearInterval(timer); },1500);
   console.info('[v252] Statistiche: incarichi in scadenza solo oggi..+30 giorni');
 })();
+
+/* ═══ v253: Tasse e F24 organizzata per anno e commercialista.
+   Override della sola lista nel modulo: dettaglio, import PDF e analisi
+   originali restano. Nel dettaglio si aggiungono documento/protocollo e
+   invio al commercialista. Nessun dato viene scritto al solo render:
+   checklist e campi si salvano solo su azione dell'utente. Il Bilancio
+   continua a leggere D.f24 e a ignorare la copia _fonteF24: nessun doppio. */
+(function(){
+  if(window.__v253F24) return; window.__v253F24=true;
+  var annoSel=new Date().getFullYear();
+  var CHECK=[
+    ['f24','Modelli F24 dell’anno'],
+    ['quietanze','Quietanze / ricevute di pagamento'],
+    ['estratti','Estratti conto con i pagamenti F24'],
+    ['fatture-emesse','Fatture emesse'],
+    ['fatture-ricevute','Fatture e ricevute di spesa'],
+    ['ritenute','Ritenute e certificazioni ricevute'],
+    ['provvigioni','Prospetto provvigioni e incassi'],
+    ['variazioni','Variazioni: nuovi contratti, beni, finanziamenti']
+  ];
+  function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#039;'}[m];});}
+  function isoLocale(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function dataISO(v){
+    var x=String(v||'').trim(),m=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+    m=x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';
+  }
+  function fmtData(v){var d=dataISO(v);return d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'—';}
+  function num(v){
+    if(typeof window.importoDa==='function')return window.importoDa(v)||0;
+    if(typeof v==='number')return isFinite(v)?v:0;
+    var x=String(v||'').replace(/[€\s]/g,'');
+    if(x.indexOf(',')>=0)x=x.replace(/\./g,'').replace(',','.');
+    return parseFloat(x)||0;
+  }
+  function eur(n){return (Math.round((+n||0)*100)/100).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';}
+  function totale(f){
+    var righe=Array.isArray(f&&f.righe)?f.righe:[];
+    var somma=righe.reduce(function(s,r){return s+num(r&&r.importo);},0);
+    var saldo=(f&&f.totale!==''&&f.totale!=null)?num(f.totale):null;
+    return saldo==null?somma:saldo;
+  }
+  function annoF(f){var d=dataISO(f&&(f.scadenza||f.dataPagamento));return d?+d.slice(0,4):null;}
+  function statoF(f,oggi){
+    if(String(f&&f.stato||'')==='pagato')return 'pagata';
+    var s=dataISO(f&&f.scadenza);
+    return s&&s<oggi?'ritardo':'da-pagare';
+  }
+  function giorni(a,b){return Math.round((Date.parse(b+'T12:00:00')-Date.parse(a+'T12:00:00'))/86400000);}
+  function riepilogo(lista,anno,oggi){
+    oggi=oggi||isoLocale();
+    var righe=(lista||[]).filter(Boolean).map(function(f){
+      return {f:f,anno:annoF(f),stato:statoF(f,oggi),totale:totale(f),
+        scadenza:dataISO(f.scadenza),pagamento:dataISO(f.dataPagamento)};
+    });
+    var annoRighe=righe.filter(function(r){return r.anno===anno;});
+    function somma(rs){return Math.round(rs.reduce(function(s,r){return s+r.totale;},0)*100)/100;}
+    var gruppi={
+      ritardo:annoRighe.filter(function(r){return r.stato==='ritardo';}),
+      daPagare:annoRighe.filter(function(r){return r.stato==='da-pagare';}),
+      pagate:annoRighe.filter(function(r){return r.stato==='pagata';})
+    };
+    Object.keys(gruppi).forEach(function(k){
+      gruppi[k].sort(function(a,b){return String(a.scadenza||'9999').localeCompare(String(b.scadenza||'9999'));});
+    });
+    var prossime=righe.filter(function(r){return r.stato==='da-pagare'&&r.scadenza&&r.scadenza>=oggi;})
+      .sort(function(a,b){return a.scadenza.localeCompare(b.scadenza);}).slice(0,5);
+    return {anno:anno,oggi:oggi,righe:annoRighe,gruppi:gruppi,prossime:prossime,
+      totale:somma(annoRighe),totRitardo:somma(gruppi.ritardo),
+      totDaPagare:somma(gruppi.daPagare),totPagate:somma(gruppi.pagate),
+      senzaData:righe.filter(function(r){return !r.anno;}).length};
+  }
+  function csvVal(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}
+  function csv(lista,anno,oggi){
+    var r=riepilogo(lista,anno,oggi),out=[['Anno','Stato','Descrizione F24','Scadenza','Data pagamento','Codice tributo','Tributo','Periodo','Importo','Totale F24','Documento','Protocollo/CRO','Inviato commercialista'].join(';')];
+    r.righe.slice().sort(function(a,b){return String(a.scadenza||'9999').localeCompare(String(b.scadenza||'9999'));}).forEach(function(x){
+      var f=x.f,stato=x.stato==='pagata'?'Pagata':x.stato==='ritardo'?'In ritardo':'Da pagare';
+      var base=[anno,stato,f.descrizione||'F24',fmtData(f.scadenza),fmtData(f.dataPagamento)];
+      var coda=[x.totale.toFixed(2).replace('.',','),f.documento||'',f.protocollo||'',f.inviatoCommercialista?'Sì':'No'];
+      var righe=Array.isArray(f.righe)?f.righe.filter(function(z){return z&&(z.codice||z.descrizione||num(z.importo));}):[];
+      if(!righe.length)out.push(base.concat(['','','',x.totale.toFixed(2).replace('.',',')]).concat(coda).map(csvVal).join(';'));
+      else righe.forEach(function(z){
+        out.push(base.concat([z.codice||'',z.descrizione||'',z.periodo||'',num(z.importo).toFixed(2).replace('.',',')]).concat(coda).map(csvVal).join(';'));
+      });
+    });
+    return '\ufeff'+out.join('\r\n');
+  }
+  window.__v253F24Calc={riepilogo:riepilogo,csv:csv,totale:totale,stato:statoF,dataISO:dataISO};
+
+  function f24s(){return (window.D&&Array.isArray(D.f24))?D.f24:[];}
+  function salva(){try{if(typeof window.saveD==='function')window.saveD();}catch(e){}}
+  function badge(){
+    try{
+      var oggi=isoLocale(),n=f24s().filter(function(f){
+        var s=dataISO(f&&f.scadenza);
+        return String(f&&f.stato||'')!=='pagato'&&s&&giorni(oggi,s)<=7;
+      }).length,b=document.getElementById('nb-f24');
+      if(b){b.textContent=n;b.classList.toggle('empty',n===0);b.title=n?n+' F24 in ritardo o in scadenza entro 7 giorni':'';}
+    }catch(e){}
+  }
+  function anni(){
+    var set={},corrente=new Date().getFullYear();
+    [corrente-2,corrente-1,corrente,corrente+1,annoSel].forEach(function(a){set[a]=1;});
+    f24s().forEach(function(f){var a=annoF(f);if(a)set[a]=1;});
+    return Object.keys(set).map(Number).sort(function(a,b){return b-a;});
+  }
+  function checklist(){
+    var salvata=(window.D&&D.tasseChecklist&&D.tasseChecklist[annoSel])||{};
+    var fatte=CHECK.filter(function(c){return salvata[c[0]];}).length;
+    return '<div class="card" style="padding:11px;margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+      +'<b>Pacchetto commercialista '+annoSel+'</b><span style="color:var(--text3)">'+fatte+'/'+CHECK.length+' pronti</span></div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:5px 14px;margin-top:8px">'
+      +CHECK.map(function(c){
+        return '<label style="display:flex;gap:7px;align-items:flex-start;font-size:.86rem;cursor:pointer">'
+          +'<input type="checkbox" '+(salvata[c[0]]?'checked':'')+' onchange="__v253F24Check(\''+c[0]+'\',this.checked)">'
+          +'<span>'+esc(c[1])+'</span></label>';
+      }).join('')+'</div>'
+      +'<div style="color:var(--text3);font-size:.8rem;margin-top:8px">Invia pacchetto completo, non documenti sparsi. Ogni pagamento: F24 + quietanza + riga estratto conto.</div></div>';
+  }
+  function riga(x){
+    var f=x.f,oggi=isoLocale(),g=x.scadenza?giorni(oggi,x.scadenza):null;
+    var badge=x.stato==='pagata'?['Pagata','#15803D','#E5F6ED']:x.stato==='ritardo'?['In ritardo','#DC2626','#FDEBEA']:['Da pagare','#92400E','#FEF3C7'];
+    var quando=x.stato==='pagata'?'Pagata '+fmtData(f.dataPagamento||f.scadenza)
+      :'Scadenza '+fmtData(f.scadenza)+(g==null?'':g===0?' · oggi':g>0?' · tra '+g+' giorni':' · '+Math.abs(g)+' giorni fa');
+    var tributi=(Array.isArray(f.righe)?f.righe:[]).filter(function(r){return r&&(r.codice||r.descrizione);})
+      .map(function(r){return [r.codice,r.periodo].filter(Boolean).join(' · ');}).filter(Boolean).join(' | ');
+    return '<div onclick="f24Apri(\''+esc(f.id)+'\')" style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer">'
+      +'<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap">'
+      +'<div style="min-width:0;flex:1"><b>'+esc(f.descrizione||'F24')+'</b>'
+      +'<div style="color:var(--text3);font-size:.82rem;margin-top:2px">'+esc(quando)+(tributi?' · '+esc(tributi):'')+'</div>'
+      +'<div style="color:var(--text3);font-size:.78rem;margin-top:2px">'+(f.documento?'Documento: '+esc(f.documento):'Documento da collegare')
+      +(f.protocollo?' · Protocollo/CRO '+esc(f.protocollo):'')+(f.inviatoCommercialista?' · inviato al commercialista':'')+'</div></div>'
+      +'<div style="text-align:right"><b style="color:'+(x.stato==='pagata'?'#15803D':'#DC2626')+'">'+eur(x.totale)+'</b><br>'
+      +'<span style="font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:'+badge[2]+';color:'+badge[1]+'">'+badge[0]+'</span></div>'
+      +'</div></div>';
+  }
+  function gruppo(titolo,rs,colore){
+    if(!rs.length)return '';
+    var tot=rs.reduce(function(s,r){return s+r.totale;},0);
+    return '<h3 style="margin:14px 0 7px;color:'+colore+'">'+titolo+' · '+rs.length+' · '+eur(tot)+'</h3>'
+      +'<div style="display:grid;gap:7px">'+rs.map(riga).join('')+'</div>';
+  }
+  function renderLista(el){
+    var r=riepilogo(f24s(),annoSel),oggi=r.oggi;
+    var urgenti=r.gruppi.ritardo.length+r.prossime.filter(function(x){return giorni(oggi,x.scadenza)<=7;}).length;
+    var html='<div style="max-width:1100px;margin:0 auto;font-family:inherit">'
+      +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">'
+      +'<div><h2 style="margin:0;font-size:1.25rem">Tasse e F24 <span style="background:var(--brand,#0B2A5B);color:#fff;border-radius:8px;padding:2px 9px">'+annoSel+'</span></h2>'
+      +'<div style="color:var(--text3);font-size:.85rem;margin-top:4px">Anno per scadenza. Bilancio: competenza alla scadenza, cassa al pagamento, senza doppi conteggi.</div></div>'
+      +'<label style="font-weight:700">Anno contabile <select class="fselect" style="width:auto;min-width:105px;font-size:1rem;font-weight:800" onchange="__v253F24Anno(this.value)">'
+      +anni().map(function(a){return '<option value="'+a+'"'+(a===annoSel?' selected':'')+'>'+a+'</option>';}).join('')+'</select></label></div>'
+      +'<div style="display:flex;gap:7px;flex-wrap:wrap;margin:11px 0">'
+      +'<button class="btn btn-primary btn-sm" onclick="f24Nuovo()">+ Nuovo F24</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="f24Import()">Importa da PDF</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="f24Analisi()">Analisi costi</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v253F24Csv()">Export CSV commercialista</button>'
+      +'<button class="btn btn-outline btn-sm" onclick="__v253F24Stampa()">Stampa / PDF pacchetto</button></div>';
+    if(urgenti)html+='<div style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:10px;padding:10px 12px;margin-bottom:9px"><b>Promemoria:</b> '
+      +r.gruppi.ritardo.length+' in ritardo, '+r.prossime.filter(function(x){return giorni(oggi,x.scadenza)<=7;}).length+' in scadenza entro 7 giorni.</div>';
+    html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'
+      +[['Totale '+annoSel,r.totale,'var(--text)'],['In ritardo',r.totRitardo,'#DC2626'],['Da pagare',r.totDaPagare,'#B45309'],['Pagate',r.totPagate,'#15803D']]
+        .map(function(c){return '<div class="card" style="padding:11px"><div style="font-size:.72rem;text-transform:uppercase;color:var(--text3)">'+c[0]+'</div><div style="font-size:1.3rem;font-weight:850;color:'+c[2]+'">'+eur(c[1])+'</div></div>';}).join('')
+      +'</div>';
+    if(r.prossime.length)html+='<div class="card" style="padding:11px;margin-top:8px"><b>Prossime scadenze</b><div style="display:grid;gap:5px;margin-top:7px">'
+      +r.prossime.map(function(x){return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>'+fmtData(x.scadenza)+' · '+esc(x.f.descrizione||'F24')+'</span><b>'+eur(x.totale)+'</b></div>';}).join('')
+      +'</div></div>';
+    html+=checklist();
+    if(r.senzaData)html+='<div style="color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px;padding:9px;margin:8px 0">'+r.senzaData+' F24 senza scadenza: non entrano nei totali anno.</div>';
+    if(!r.righe.length)html+='<div class="card" style="padding:24px;text-align:center;color:var(--text3)">Nessun F24 con scadenza nel '+annoSel+'.</div>';
+    html+=gruppo('In ritardo',r.gruppi.ritardo,'#DC2626')
+      +gruppo('Da pagare',r.gruppi.daPagare,'#B45309')
+      +gruppo('Pagate',r.gruppi.pagate,'#15803D')
+      +'</div>';
+    el.innerHTML=html;badge();
+  }
+  function dettaglioExtra(){
+    var el=document.getElementById('sec-tasse-f24');
+    if(!el||document.getElementById('v253-f24-extra'))return;
+    var saveBtn=el.querySelector('button[onclick^="f24Salva"]');
+    if(!saveBtn)return;
+    var m=String(saveBtn.getAttribute('onclick')||'').match(/f24Salva\('([^']+)'\)/);
+    if(!m)return;
+    var f=f24s().find(function(x){return x&&x.id===m[1];});if(!f)return;
+    var box=document.createElement('div');
+    box.id='v253-f24-extra';box.className='card';box.style.cssText='padding:12px;margin:0 0 14px';
+    box.innerHTML='<b>Documento e commercialista</b>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:9px">'
+      +'<div><label class="flabel">Documento F24 / quietanza (nome o link)</label><input class="finput" value="'+esc(f.documento||'')+'" onchange="__v253F24Campo(\''+esc(f.id)+'\',\'documento\',this.value)" placeholder="Es. F24-2027-01-16.pdf"></div>'
+      +'<div><label class="flabel">Protocollo / CRO pagamento</label><input class="finput" value="'+esc(f.protocollo||'')+'" onchange="__v253F24Campo(\''+esc(f.id)+'\',\'protocollo\',this.value)"></div>'
+      +'<label style="display:flex;gap:7px;align-items:center;padding-top:22px;cursor:pointer"><input type="checkbox" '+(f.inviatoCommercialista?'checked':'')+' onchange="__v253F24Campo(\''+esc(f.id)+'\',\'inviatoCommercialista\',this.checked)"> Inviato al commercialista</label>'
+      +'</div><div style="color:var(--text3);font-size:.8rem;margin-top:7px">Conserva insieme modello F24, quietanza e riga estratto conto.</div>';
+    var notes=el.querySelector('textarea');
+    var anchor=notes&&notes.closest?notes.closest('div[style]'):null;
+    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(box,anchor);else el.firstElementChild.appendChild(box);
+  }
+  function wrap(){
+    if(typeof window.renderTasseF24!=='function'||window.renderTasseF24.__v253)return false;
+    var originale=window.renderTasseF24;
+    var wrapped=function(){
+      var el=document.getElementById('sec-tasse-f24');if(!el)return;
+      /* Se dettaglio/import/analisi sono aperti, originale li gestisce.
+         La lista originale ha Analisi+Importa+Nuovo; dettaglio ha Elenco. */
+      originale.apply(this,arguments);
+      var testo=el.textContent||'';
+      if(testo.indexOf('Analisi costi')>=0&&testo.indexOf('Nuovo F24')>=0)renderLista(el);
+      else dettaglioExtra();
+      badge();
+    };
+    wrapped.__v253=true;window.renderTasseF24=wrapped;
+    if(typeof window.f24Campo==='function'&&!window.f24Campo.__v253){
+      var campoOriginale=window.f24Campo;
+      var campo=function(id,nome,val){
+        var f=f24s().find(function(x){return x&&x.id===id;});
+        if(f&&nome==='stato'&&val==='pagato'&&!f.dataPagamento)f.dataPagamento=isoLocale();
+        return campoOriginale.apply(this,arguments);
+      };
+      campo.__v253=true;window.f24Campo=campo;
+    }
+    return true;
+  }
+  window.__v253F24Anno=function(v){annoSel=+v||new Date().getFullYear();window.renderTasseF24();};
+  window.__v253F24Check=function(k,val){
+    if(!window.D)return;
+    if(!D.tasseChecklist||typeof D.tasseChecklist!=='object')D.tasseChecklist={};
+    if(!D.tasseChecklist[annoSel])D.tasseChecklist[annoSel]={};
+    D.tasseChecklist[annoSel][k]=!!val;salva();window.renderTasseF24();
+  };
+  window.__v253F24Campo=function(id,k,val){
+    var f=f24s().find(function(x){return x&&x.id===id;});if(!f)return;
+    f[k]=val;salva();
+    try{if(typeof window.pnSyncF24==='function')window.pnSyncF24(id);}catch(e){}
+  };
+  window.__v253F24Csv=function(){
+    var blob=new Blob([csv(f24s(),annoSel)],{type:'text/csv;charset=utf-8'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='tasse-f24-'+annoSel+'-commercialista.csv';document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+  };
+  window.__v253F24Stampa=function(){
+    var r=riepilogo(f24s(),annoSel),salvata=(window.D&&D.tasseChecklist&&D.tasseChecklist[annoSel])||{};
+    var rows=r.righe.slice().sort(function(a,b){return String(a.scadenza||'9999').localeCompare(String(b.scadenza||'9999'));}).map(function(x){
+      var f=x.f,tributi=(Array.isArray(f.righe)?f.righe:[]).map(function(z){
+        return esc([z.codice,z.descrizione,z.periodo].filter(Boolean).join(' · '))+' '+eur(num(z.importo));
+      }).join('<br>');
+      return '<tr><td>'+fmtData(f.scadenza)+'</td><td><b>'+esc(f.descrizione||'F24')+'</b><br>'+tributi+'</td><td>'+x.stato+'</td><td>'+fmtData(f.dataPagamento)+'</td><td style="text-align:right">'+eur(x.totale)+'</td><td>'+esc(f.documento||'')+'<br>'+esc(f.protocollo||'')+'</td></tr>';
+    }).join('');
+    var w=window.open('','_blank');if(!w)return;
+    w.document.write('<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Tasse e F24 '+annoSel+'</title>'
+      +'<style>body{font-family:Arial,sans-serif;color:#111}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #bbb;padding:6px;vertical-align:top}th{background:#eee}@media print{button{display:none}}</style></head><body>'
+      +'<h1>Tasse e F24 '+annoSel+'</h1><p>Totale '+eur(r.totale)+' · In ritardo '+eur(r.totRitardo)+' · Da pagare '+eur(r.totDaPagare)+' · Pagate '+eur(r.totPagate)+'</p>'
+      +'<table><thead><tr><th>Scadenza</th><th>F24 / tributi</th><th>Stato</th><th>Pagamento</th><th>Importo</th><th>Documento / protocollo</th></tr></thead><tbody>'+rows+'</tbody></table>'
+      +'<h2>Checklist documenti</h2><ul>'+CHECK.map(function(c){return '<li>'+(salvata[c[0]]?'☑':'☐')+' '+esc(c[1])+'</li>';}).join('')+'</ul>'
+      +'<button onclick="window.print()">Stampa / salva PDF</button></body></html>');
+    w.document.close();
+  };
+  wrap();
+  var tries=0,timer=setInterval(function(){if(wrap()||++tries>=40)clearInterval(timer);badge();},1200);
+  console.info('[v253] Tasse e F24: anno, scadenze, gruppi, checklist, export commercialista');
+})();
