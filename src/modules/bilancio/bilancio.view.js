@@ -3643,8 +3643,8 @@ window.__ceInternals = {
     console.info(LOG,'lead panel inserito',leads.length,'lead aperti');
   }
 
-  /* ---------- BILANCIO separato ---------- */
-  var ambitoFiltro='agenzia';
+  /* ---------- BILANCIO unico v248: niente selettore Agenzia/Personale.
+     L'ambito resta solo come badge sulle righe e classificazione in form. */
   var vistaBilancio='effettivo'; /* effettivo|provvisorio|registro|confronto */
   var registroFiltro={mese:'',categoria:'',q:''};
   var registroFocusQ=false;
@@ -3660,7 +3660,7 @@ window.__ceInternals = {
   }
   function totaliBilancio(){
     var anno=ceAnno(), vista=ceVista(), conPrev=(vista==='provvisorio');
-    var t={agenzia:{entrate:0,uscite:0,n:0},personale:{entrate:0,uscite:0,n:0}};
+    var t={agenzia:{entrate:0,uscite:0,n:0},personale:{entrate:0,uscite:0,n:0},unico:{entrate:0,uscite:0,n:0}};
     var sezioni={}; try{ _ceSezioni().forEach(function(s){sezioni[s.id]=s.lato;}); }catch(e){}
     var voci=[]; try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata;}); }catch(e){}
     var inclusaVista=function(v){ return conPrev || v.natura!=='previsto'; };
@@ -3730,11 +3730,16 @@ window.__ceInternals = {
         });
       }catch(e2){}
     }
+    /* Unico: agenzia (già senza voci personali manuali) + personale
+       (voci manuali personali + costi fissi personali): nessun doppio. */
+    t.unico.entrate=_ceArr(t.agenzia.entrate+t.personale.entrate);
+    t.unico.uscite=_ceArr(t.agenzia.uscite+t.personale.uscite);
+    t.unico.n=t.agenzia.n+t.personale.n;
     return t;
   }
 
   /* ---------- REGISTRO CONTABILE v246 ----------
-     Movimenti datati dell'ambito scelto, in ordine di data, con saldo
+     Tutti i movimenti datati, in ordine di data, con saldo
      progressivo. Provvigioni automatiche come righe; costi fissi dalle
      occorrenze; voce manuale collegata a un costo fisso saltata per non
      contare due volte la stessa spesa. Le previste/future sono incluse e
@@ -3754,34 +3759,35 @@ window.__ceInternals = {
     var def=''; try{ if(typeof window._spesaAgenteDefault==='function') def=window._spesaAgenteDefault()||''; }catch(e){}
     return !def||ag===def;
   }
-  function registroMovimenti(anno, ambito){
+  function registroMovimenti(anno){
     var rows=[], D=Dd(), oggi=_ceOggiISO();
     var sezioni={}; try{ _ceSezioni().forEach(function(x){sezioni[x.id]=x.lato;}); }catch(e){}
-    var push=function(data,descrizione,categoria,entrata,uscita,stato){
+    var push=function(data,descrizione,categoria,entrata,uscita,stato,ambito){
       entrata=_ceArr(Math.abs(_ceN(entrata))); uscita=_ceArr(Math.abs(_ceN(uscita)));
       if(!entrata&&!uscita) return;
       rows.push({data:data||'',descrizione:String(descrizione||'(senza nome)'),
         categoria:String(categoria||'Altro'),entrata:entrata,uscita:uscita,
-        stato:String(stato||''),saldo:0});
+        stato:String(stato||''),ambito:ambito||'Agenzia',saldo:0});
     };
     var voci=[]; try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata;}); }catch(e){}
-    if(ambito==='personale'){
+    { /* voci personali manuali + costi fissi personali */
       voci.forEach(function(v){
         if(ambitoVoce(v)!=='personale'||v.costoFissoId) return;
         var lato=sezioni[v.sezione]==='entrate'?'entrate':'uscite';
         push(regDataISO(v.data,anno),v.etichetta,_ceNomeSez(v.sezione||'struttura'),
           lato==='entrate'?v.importo:0,lato==='uscite'?v.importo:0,
-          v.natura==='previsto'?'Prevista':'Registrata');
+          v.natura==='previsto'?'Prevista':'Registrata','Personale');
       });
       _ceCF().forEach(function(c){
         if(c.categoria!=='personali') return;
         _ceCFOccorrenze(c,anno).forEach(function(o){
           if(o.saltato) return;
           push(o.data,c.nome||'Costo fisso personale','Costi fissi personali',0,o.imp,
-            o.data>oggi?'Prevista':(o.pagato?'Pagato':'Da pagare'));
+            o.data>oggi?'Prevista':(o.pagato?'Pagato':'Da pagare'),'Personale');
         });
       });
-    }else{
+    }
+    { /* provvigioni, incassi, F24, costi fissi e voci di lavoro */
       var R=null; try{ R=(CE.calcola||window.ceCalcolaContoEconomico)(anno); }catch(e){}
       var prosp=R?R.prospettiva:ceProspettiva(), ag=R?R.agenteUuid:'';
       var conta=function(rec){ try{ return CE.contaPerMe?CE.contaPerMe(rec,prosp,ag):true; }catch(e){ return true; } };
@@ -3872,7 +3878,7 @@ window.__ceInternals = {
     return rows.filter(function(r){
       if(registroFiltro.mese&&String(r.data).slice(5,7)!==registroFiltro.mese) return false;
       if(registroFiltro.categoria&&r.categoria!==registroFiltro.categoria) return false;
-      if(q&&(r.descrizione+' '+r.categoria+' '+r.stato+' '+r.data).toLowerCase().indexOf(q)<0) return false;
+      if(q&&(r.descrizione+' '+r.categoria+' '+r.stato+' '+r.ambito+' '+r.data).toLowerCase().indexOf(q)<0) return false;
       return true;
     });
   }
@@ -3885,11 +3891,11 @@ window.__ceInternals = {
     var rows=window.__ceRegistroRowsCache||[];
     var q=function(x){ return '"'+String(x==null?'':x).replace(/"/g,'""')+'"'; };
     var num=function(x){ return Number(x||0).toFixed(2).replace('.',','); };
-    var csv='\ufeff'+[['Data','Descrizione','Categoria','Stato','Entrata','Uscita','Saldo progressivo'].join(';')]
-      .concat(rows.map(function(r){ return [r.data,r.descrizione,r.categoria,r.stato,num(r.entrata),num(r.uscita),num(r.saldo)].map(q).join(';'); })).join('\r\n');
+    var csv='\ufeff'+[['Data','Descrizione','Categoria','Ambito','Stato','Entrata','Uscita','Saldo progressivo'].join(';')]
+      .concat(rows.map(function(r){ return [r.data,r.descrizione,r.categoria,r.ambito,r.stato,num(r.entrata),num(r.uscita),num(r.saldo)].map(q).join(';'); })).join('\r\n');
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-    a.download='registro-contabile-'+ceAnno()+'-'+ambitoFiltro+'.csv';
+    a.download='registro-contabile-'+ceAnno()+'.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); },1000);
   };
@@ -3899,15 +3905,14 @@ window.__ceInternals = {
     var totE=rows.reduce(function(t,r){return t+r.entrata;},0), totU=rows.reduce(function(t,r){return t+r.uscita;},0);
     w.document.write('<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Registro contabile '+ceAnno()+'</title>'
       +'<style>body{font-family:Arial,sans-serif;color:#111;margin:24px}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left}td.n,th.n{text-align:right;white-space:nowrap}.pos{color:#15803D;font-weight:bold}.neg{color:#B91C1C;font-weight:bold}thead th{background:#f3f4f6}tbody tr:nth-child(even){background:#f9fafb}tfoot td{font-weight:bold;border-top:2px solid #111}@media print{body{margin:10mm}}</style></head><body>'
-      +'<h1>Registro contabile '+(ambitoFiltro==='personale'?'Personale':'Agenzia')+' · '+ceAnno()+'</h1>'
-      +'<table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Stato</th><th class="n h-ent">Entrata</th><th class="n h-usc">Uscita</th><th class="n">Saldo</th></tr></thead><tbody>'
-      +rows.map(function(r){ return '<tr><td>'+esc(r.data)+'</td><td>'+esc(r.descrizione)+'</td><td>'+esc(r.categoria)+'</td><td>'+esc(r.stato)+'</td><td class="n">'+(r.entrata?_ceE(r.entrata):'')+'</td><td class="n">'+(r.uscita?_ceE(r.uscita):'')+'</td><td class="n">'+_ceE(r.saldo)+'</td></tr>'; }).join('')
-      +'</tbody><tfoot><tr><td colspan="4">Totali selezione</td><td class="n">'+_ceE(totE)+'</td><td class="n">'+_ceE(totU)+'</td><td class="n">'+_ceE(totE-totU)+'</td></tr></tfoot></table>'
+      +'<h1>Registro contabile · '+ceAnno()+'</h1>'
+      +'<table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Ambito</th><th>Stato</th><th class="n h-ent">Entrata</th><th class="n h-usc">Uscita</th><th class="n">Saldo</th></tr></thead><tbody>'
+      +rows.map(function(r){ return '<tr><td>'+esc(r.data)+'</td><td>'+esc(r.descrizione)+'</td><td>'+esc(r.categoria)+'</td><td>'+esc(r.ambito)+'</td><td>'+esc(r.stato)+'</td><td class="n">'+(r.entrata?_ceE(r.entrata):'')+'</td><td class="n">'+(r.uscita?_ceE(r.uscita):'')+'</td><td class="n">'+_ceE(r.saldo)+'</td></tr>'; }).join('')
+      +'</tbody><tfoot><tr><td colspan="5">Totali selezione</td><td class="n">'+_ceE(totE)+'</td><td class="n">'+_ceE(totU)+'</td><td class="n">'+_ceE(totE-totU)+'</td></tr></tfoot></table>'
       +'<script>window.onload=function(){window.print()}<\/script></body></html>');
     w.document.close();
   };
 
-  window.__ceAmbitoFiltro=function(a){ ambitoFiltro=(a==='personale'?'personale':'agenzia'); bilancioPanel(); };
   window.__ceVoceRicorrente=function(id){
     var v=_ceVoci().find(function(x){return x&&x.id===id;}); if(!v) return;
     if(v.costoFissoId){ toast('Costo fisso già creato'); return; }
@@ -3952,8 +3957,8 @@ window.__ceInternals = {
      La shell chiarisce ambito/anno/azioni; il dettaglio contabile esistente
      resta sotto, con testata e comandi storici nelle opzioni avanzate. */
   function ceRdStyle(){
-    if(document.getElementById('ce-redesign-style-v247')) return;
-    var st=document.createElement('style'); st.id='ce-redesign-style-v247';
+    if(document.getElementById('ce-redesign-style-v248')) return;
+    var st=document.createElement('style'); st.id='ce-redesign-style-v248';
     st.textContent=[
       '#ce-wrap .ce-rd{font-family:inherit;color:var(--text);margin:0 0 8px;height:auto;min-height:0}',
       '#ce-wrap .ce-rd-head{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:7px}',
@@ -4113,20 +4118,19 @@ window.__ceInternals = {
     }
     ceRdStyle();
     var anno=ceAnno(), doc=ceDoc(), vista=ceVista(), prosp=ceProspettiva();
-    if(ambitoFiltro!=='personale') ambitoFiltro='agenzia';
     if(vistaBilancio!=='registro') vistaBilancio=vista;
-    var registroRows=(vistaBilancio==='registro')?registroMovimenti(anno,ambitoFiltro):[];
+    var registroRows=(vistaBilancio==='registro')?registroMovimenti(anno):[];
     var registroRowsFiltrati=registroFiltrati(registroRows);
     if(vistaBilancio==='registro') window.__ceRegistroRowsCache=registroRowsFiltrati;
-    var t; try{t=totaliBilancio();}catch(e){console.warn(LOG,'totaliBilancio',e); t={agenzia:{entrate:0,uscite:0,n:0},personale:{entrate:0,uscite:0,n:0}};}
-    var sel=ambitoFiltro==='personale'?t.personale:t.agenzia;
+    var t; try{t=totaliBilancio();}catch(e){console.warn(LOG,'totaliBilancio',e); t={agenzia:{entrate:0,uscite:0,n:0},personale:{entrate:0,uscite:0,n:0},unico:{entrate:0,uscite:0,n:0}};}
+    var sel=t.unico;
     if(vistaBilancio==='registro') sel={
       entrate:_ceArr(registroRows.reduce(function(x,r){return x+r.entrata;},0)),
       uscite:_ceArr(registroRows.reduce(function(x,r){return x+r.uscita;},0)),
       n:registroRows.length};
     var voci=[];
-    try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
-    var sig=['v247',anno,doc,vista,vistaBilancio,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
+    try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata;}); }catch(e){}
+    var sig=['v248',anno,doc,vista,vistaBilancio,prosp,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
       registroRows.map(function(r){return [r.data,r.descrizione,r.categoria,r.entrata,r.uscita,r.saldo].join(':');}).join(','),
       voci.map(function(v){return [v.id,v.etichetta,v.importo,v.sezione,v.data,v.natura,v.ambito,v.categoriaSpesa,v.ricorrenza,v.costoFissoId].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
@@ -4139,12 +4143,8 @@ window.__ceInternals = {
       ceRdDecorateOriginal(corpo,old); return;
     }
     if(old) old.remove();
-    var ambitoNome=ambitoFiltro==='personale'?'Personale':'Agenzia';
     var vistaNome={effettivo:'Effettivo',provvisorio:'Provvisorio',registro:'Registro contabile',confronto:'Confronto'}[vistaBilancio]||vistaBilancio;
     var anni=[]; for(var a=anno-3;a<=anno+1;a++) anni.push(a);
-    var seg=function(val,label,cls){
-      return '<button type="button" class="'+(ambitoFiltro===val?'on ':'')+(cls||'')+'" onclick="__ceAmbitoFiltro(\''+val+'\')">'+label+'</button>';
-    };
     var nav=[['economico','Riepilogo'],['cassa','Movimenti'],['costi','Costi fissi'],['mensile','Mese per mese']]
       .map(function(x){return '<button type="button" class="'+(doc===x[0]?'on':'')+'" onclick="__ceRdVai(\''+x[0]+'\')">'+x[1]+'</button>';}).join('');
     var card=function(et,val,col,sot){
@@ -4193,7 +4193,7 @@ window.__ceInternals = {
       var mesi=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
       var totRegE=registroRowsFiltrati.reduce(function(x,r){return x+r.entrata;},0);
       var totRegU=registroRowsFiltrati.reduce(function(x,r){return x+r.uscita;},0);
-      registroHtml='<div class="ce-rd-groups"><div class="ce-reg-head"><span class="tit">Registro contabile</span><span class="anno">Anno '+anno+'</span><span class="meta">Mostra: '+ambitoNome+' · '+registroRowsFiltrati.length+' movimenti · previste incluse, pipeline senza data escluso</span></div>'
+      registroHtml='<div class="ce-rd-groups"><div class="ce-reg-head"><span class="tit">Registro contabile</span><span class="anno">Anno '+anno+'</span><span class="meta">'+registroRowsFiltrati.length+' movimenti · previste incluse, pipeline senza data escluso</span></div>'
         +'<div class="ce-reg-tools"><input id="ce-reg-q" class="finput cerca" type="search" placeholder="Cerca descrizione o categoria" value="'+esc(registroFiltro.q)+'" oninput="__ceRegistroFiltro(\'q\',this.value)">'
         +'<select class="fselect" onchange="__ceRegistroFiltro(\'mese\',this.value)"><option value="">Tutti i mesi</option>'
         +mesi.map(function(m,i){var v=String(i+1).padStart(2,'0');return '<option value="'+v+'"'+(registroFiltro.mese===v?' selected':'')+'>'+m+'</option>';}).join('')+'</select>'
@@ -4203,27 +4203,26 @@ window.__ceInternals = {
         +'<button class="btn btn-outline btn-sm" onclick="__ceRegistroStampa()">Stampa / PDF</button></div>'
         +'<div class="ce-reg-scroll"><table class="ce-reg"><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="n h-ent">Entrata</th><th class="n h-usc">Uscita</th><th class="n">Saldo progressivo</th></tr></thead><tbody>'
         +(registroRowsFiltrati.length?registroRowsFiltrati.map(function(r){
-          return '<tr><td class="data">'+esc(r.data)+'</td><td class="desc"><b>'+esc(r.descrizione)+'</b>'+(r.stato?'<span class="ce-reg-stato'+(r.stato==='Prevista'?' prev':'')+'">'+esc(r.stato)+'</span>':'')+'</td><td class="cat">'+esc(r.categoria)+'</td><td class="n ce-reg-pos">'+(r.entrata?'+'+_ceE(r.entrata):'—')+'</td><td class="n ce-reg-neg">'+(r.uscita?'−'+_ceE(r.uscita):'—')+'</td><td class="n saldo '+(r.saldo>=0?'pos':'neg')+'"><span>'+(r.saldo<0?'−':'')+_ceE(Math.abs(r.saldo))+'</span></td></tr>';
+          return '<tr><td class="data">'+esc(r.data)+'</td><td class="desc"><b>'+esc(r.descrizione)+'</b>'+'<span class="ce-reg-stato">'+esc(r.ambito)+'</span>'+(r.stato?'<span class="ce-reg-stato'+(r.stato==='Prevista'?' prev':'')+'">'+esc(r.stato)+'</span>':'')+'</td><td class="cat">'+esc(r.categoria)+'</td><td class="n ce-reg-pos">'+(r.entrata?'+'+_ceE(r.entrata):'—')+'</td><td class="n ce-reg-neg">'+(r.uscita?'−'+_ceE(r.uscita):'—')+'</td><td class="n saldo '+(r.saldo>=0?'pos':'neg')+'"><span>'+(r.saldo<0?'−':'')+_ceE(Math.abs(r.saldo))+'</span></td></tr>';
         }).join(''):'<tr><td colspan="6" class="ce-rd-empty">Nessun movimento con questi filtri.</td></tr>')
         +'</tbody><tfoot><tr><td colspan="3">Totali selezione</td><td class="n">'+_ceE(totRegE)+'</td><td class="n">'+_ceE(totRegU)+'</td><td class="n">'+_ceE(totRegE-totRegU)+'</td></tr></tfoot></table></div></div>';
     }
     var fondoHtml=registroHtml+((vistaBilancio!=='registro'&&(doc==='economico'||doc==='cassa'))
-        ? '<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Voci inserite a mano</b><span>'+ambitoNome+' · raggruppate per categoria</span></div>'
-          +(gruppiHtml||'<div class="ce-rd-empty">Nessuna voce manuale in questo ambito per il '+anno+'.</div>')+'</div>'
+        ? '<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Voci inserite a mano</b><span>raggruppate per categoria · '+anno+'</span></div>'
+          +(gruppiHtml||'<div class="ce-rd-empty">Nessuna voce manuale per il '+anno+'.</div>')+'</div>'
         : '')
-      +'<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Ultimi movimenti</b><span>'+ambitoNome+' · '+anno+'</span></div>'
-      +(ultimiHtml||'<div class="ce-rd-empty">Nessun movimento manuale in questo ambito per il '+anno+'.</div>')+'</div>';
+      +'<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Ultimi movimenti</b><span>'+anno+'</span></div>'
+      +(ultimiHtml||'<div class="ce-rd-empty">Nessun movimento manuale per il '+anno+'.</div>')+'</div>';
     var div=document.createElement('div');
     div.id='ce-separato'; div.className='ce-rd'; div.dataset.sig=sig;
     div.innerHTML=''
       +'<div class="ce-rd-head"><div><div class="ce-rd-title">Bilancio</div><span class="ce-rd-anno">Anno contabile <b>'+anno+'</b></span></div>'
-      +'<div class="ce-rd-controls"><span class="ce-rd-mostra">Mostra:</span><div class="ce-rd-seg" aria-label="Mostra ambito bilancio">'
-      +seg('agenzia','Agenzia')+seg('personale','Personale','personale')+'</div>'
+      +'<div class="ce-rd-controls">'
       +'<select class="fselect ce-rd-anno-sel" title="Anno contabile" aria-label="Anno contabile" onchange="_ceCambiaAnno(this.value)">'
       +anni.map(function(x){return '<option value="'+x+'"'+(x===anno?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div></div>'
       +'<div class="ce-rd-cards">'
-      +card('Entrate',sel.entrate,'#16A34A',ambitoNome+' · '+vistaNome+' · '+anno)
-      +card('Uscite',sel.uscite,'#DC2626',ambitoNome+' · '+vistaNome+' · '+anno)
+      +card('Entrate',sel.entrate,'#16A34A',vistaNome+' · '+anno)
+      +card('Uscite',sel.uscite,'#DC2626',vistaNome+' · '+anno)
       +'</div>'
       +'<div class="ce-rd-actions">'
       +'<button class="btn btn-primary" onclick="__ceRdApriVoce(\'entrate\')">+ Aggiungi entrata</button>'
@@ -4233,9 +4232,9 @@ window.__ceInternals = {
       +'</div>'
       +'<div class="ce-rd-nav">'+nav+'</div>'
       +'<div class="ce-rd-second">'
-      +(ambitoFiltro==='agenzia'?'<div class="ce-rd-second-group"><span class="lab">Punto di vista</span><div class="ce-rd-seg">'
+      +'<div class="ce-rd-second-group"><span class="lab">Punto di vista</span><div class="ce-rd-seg">'
         +'<button type="button" class="'+(prosp==='agente'?'on':'')+'" onclick="_ceVaiPros(\'agente\')">Agente</button>'
-        +'<button type="button" class="'+(prosp==='titolare'?'on':'')+'" onclick="_ceVaiPros(\'titolare\')">Titolare</button></div></div>':'')
+        +'<button type="button" class="'+(prosp==='titolare'?'on':'')+'" onclick="_ceVaiPros(\'titolare\')">Titolare</button></div></div>'
       +'<div class="ce-rd-second-group"><span class="lab">Vista</span><div class="ce-rd-seg">'
         +[['effettivo','Effettivo'],['provvisorio','Provvisorio'],['registro','Registro contabile'],['confronto','Confronto']].map(function(x){
           return '<button type="button" class="'+(vistaBilancio===x[0]?'on':'')+'" onclick="__ceVistaBilancio(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>'
@@ -4247,7 +4246,7 @@ window.__ceInternals = {
     corpo.classList.toggle('ce-registro-on',vistaBilancio==='registro');
     if(registroFocusQ){ registroFocusQ=false; var qEl=document.getElementById('ce-reg-q');
       if(qEl){ qEl.focus(); try{qEl.setSelectionRange(qEl.value.length,qEl.value.length);}catch(e){} } }
-    console.info(LOG,'bilancio v247 registro grafico: Agenzia/Personale, Effettivo/Provvisorio/Registro/Confronto',doc,ambitoFiltro,vistaBilancio);
+    console.info(LOG,'bilancio v248 unico: Effettivo/Provvisorio/Registro/Confronto',doc,vistaBilancio);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */
@@ -4305,7 +4304,7 @@ window.__ceInternals = {
       var chi=document.getElementById('ce-f-chi');
       var voce=null, eid=ceEditId();
       if(eid) voce=_ceVoci().find(function(x){return x&&x.id===eid;})||null;
-      document.getElementById('ce-f-ambito').value=voce?ambitoVoce(voce):(ambitoFiltro!=='tutti'?ambitoFiltro:((chi&&chi.value==='agenzia')?'agenzia':'personale'));
+      document.getElementById('ce-f-ambito').value=voce?ambitoVoce(voce):((chi&&chi.value==='agenzia')?'agenzia':'personale');
       if(voce&&voce.categoriaSpesa) document.getElementById('ce-f-catspesa').value=voce.categoriaSpesa;
       else document.getElementById('ce-f-catspesa').value=document.getElementById('ce-f-ambito').value==='personale'?'personali':'agenzia';
       if(voce&&voce.ricorrenza) document.getElementById('ce-f-ricorrenza').value=voce.ricorrenza;
@@ -5734,7 +5733,6 @@ window.__ceInternals = {
     var html='<h3>Bilancio · cerca e filtra le voci '+esc(anno)+'</h3><div class="sub">Totali sotto calcolati solo sulle voci filtrate inserite a mano. Costi fissi e calcoli completi restano nel riepilogo sopra.</div>'
       +'<div class="v231-kpis"><span class="v231-kpi">'+list.length+' voci</span><span class="v231-kpi ok">Entrate '+eur(ent)+'</span><span class="v231-kpi bad">Uscite '+eur(usc)+'</span><span class="v231-kpi">Saldo filtrato '+eur(ent-usc)+'</span></div>'
       +'<div class="v231-tools"><input placeholder="Cerca descrizione, categoria, importo" value="'+esc(bil.q)+'" oninput="__v231Bil(\'q\',this.value)" aria-label="Cerca voci bilancio">'
-      +'<select onchange="__v231Bil(\'ambito\',this.value)" aria-label="Ambito voci"><option value="tutti"'+(bil.ambito==='tutti'?' selected':'')+'>Agenzia + Personale</option><option value="agenzia"'+(bil.ambito==='agenzia'?' selected':'')+'>Solo Agenzia</option><option value="personale"'+(bil.ambito==='personale'?' selected':'')+'>Solo Personale</option></select>'
       +'<select onchange="__v231Bil(\'stato\',this.value)" aria-label="Stato voci"><option value="tutti"'+(bil.stato==='tutti'?' selected':'')+'>Registrate + previste</option><option value="effettivo"'+(bil.stato==='effettivo'?' selected':'')+'>Già registrate</option><option value="previsto"'+(bil.stato==='previsto'?' selected':'')+'>Previste</option></select>'
       +'<select onchange="__v231Bil(\'cat\',this.value)" aria-label="Categoria voci"><option value="tutte">Tutte le categorie</option>'+cats.sort().map(function(c){return '<option value="'+esc(c)+'"'+(bil.cat===c?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select></div>'
       +(list.length?list.slice(0,30).map(function(v){
