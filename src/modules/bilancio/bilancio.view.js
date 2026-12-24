@@ -3898,9 +3898,9 @@ window.__ceInternals = {
     var w=window.open('','_blank'); if(!w){ toast('Consenti le finestre popup per stampare','#DC2626'); return; }
     var totE=rows.reduce(function(t,r){return t+r.entrata;},0), totU=rows.reduce(function(t,r){return t+r.uscita;},0);
     w.document.write('<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Registro contabile '+ceAnno()+'</title>'
-      +'<style>body{font-family:Arial,sans-serif;color:#111;margin:24px}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left}td.n,th.n{text-align:right;white-space:nowrap}tfoot td{font-weight:bold;border-top:2px solid #111}@media print{body{margin:10mm}}</style></head><body>'
+      +'<style>body{font-family:Arial,sans-serif;color:#111;margin:24px}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left}td.n,th.n{text-align:right;white-space:nowrap}.pos{color:#15803D;font-weight:bold}.neg{color:#B91C1C;font-weight:bold}thead th{background:#f3f4f6}tbody tr:nth-child(even){background:#f9fafb}tfoot td{font-weight:bold;border-top:2px solid #111}@media print{body{margin:10mm}}</style></head><body>'
       +'<h1>Registro contabile '+(ambitoFiltro==='personale'?'Personale':'Agenzia')+' · '+ceAnno()+'</h1>'
-      +'<table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Stato</th><th class="n">Entrata</th><th class="n">Uscita</th><th class="n">Saldo</th></tr></thead><tbody>'
+      +'<table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Stato</th><th class="n h-ent">Entrata</th><th class="n h-usc">Uscita</th><th class="n">Saldo</th></tr></thead><tbody>'
       +rows.map(function(r){ return '<tr><td>'+esc(r.data)+'</td><td>'+esc(r.descrizione)+'</td><td>'+esc(r.categoria)+'</td><td>'+esc(r.stato)+'</td><td class="n">'+(r.entrata?_ceE(r.entrata):'')+'</td><td class="n">'+(r.uscita?_ceE(r.uscita):'')+'</td><td class="n">'+_ceE(r.saldo)+'</td></tr>'; }).join('')
       +'</tbody><tfoot><tr><td colspan="4">Totali selezione</td><td class="n">'+_ceE(totE)+'</td><td class="n">'+_ceE(totU)+'</td><td class="n">'+_ceE(totE-totU)+'</td></tr></tfoot></table>'
       +'<script>window.onload=function(){window.print()}<\/script></body></html>');
@@ -3952,8 +3952,8 @@ window.__ceInternals = {
      La shell chiarisce ambito/anno/azioni; il dettaglio contabile esistente
      resta sotto, con testata e comandi storici nelle opzioni avanzate. */
   function ceRdStyle(){
-    if(document.getElementById('ce-redesign-style-v246')) return;
-    var st=document.createElement('style'); st.id='ce-redesign-style-v246';
+    if(document.getElementById('ce-redesign-style-v247')) return;
+    var st=document.createElement('style'); st.id='ce-redesign-style-v247';
     st.textContent=[
       '#ce-wrap .ce-rd{font-family:inherit;color:var(--text);margin:0 0 8px;height:auto;min-height:0}',
       '#ce-wrap .ce-rd-head{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:7px}',
@@ -4019,6 +4019,34 @@ window.__ceInternals = {
       '#ce-wrap{left:0!important;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:hidden}',
       '#ce-wrap .ce-rd-scroll{padding:8px!important;overflow-x:hidden!important}',
       '#ce-wrap .ce-rd,#ce-wrap .ce-doc{max-width:100%;box-sizing:border-box;overflow-x:hidden}',
+      '#ce-wrap .ce-rd-anno{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:5px 11px;border-radius:999px;background:var(--brand);color:#fff;font-size:.92rem;font-weight:800;letter-spacing:.2px}',
+      '#ce-wrap .ce-rd-anno b{font-size:1.08rem;line-height:1}',
+      '#ce-wrap .ce-rd-mostra{font-size:.78rem;font-weight:800;color:var(--text2);white-space:nowrap}',
+      '#ce-wrap .ce-rd-anno-sel{width:auto!important;min-width:112px;padding:8px 34px 8px 12px!important;border:2px solid var(--brand)!important;border-radius:11px!important;background:var(--bg2)!important;color:var(--text)!important;font:inherit;font-size:1.05rem;font-weight:800!important;box-shadow:0 2px 8px rgba(0,0,0,.10)}',
+      '#ce-wrap .ce-reg-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--bg)}',
+      '#ce-wrap .ce-reg-head .tit{font-size:1.08rem;font-weight:800}',
+      '#ce-wrap .ce-reg-head .anno{padding:4px 10px;border-radius:999px;background:var(--brand);color:#fff;font-size:1rem;font-weight:800}',
+      '#ce-wrap .ce-reg-head .meta{font-size:.8rem;color:var(--text3)}',
+      '#ce-wrap .ce-reg-scroll{overflow:auto;max-height:72vh}',
+      '#ce-wrap table.ce-reg{font-size:.88rem;line-height:1.3}',
+      '#ce-wrap table.ce-reg thead th{position:sticky;top:0;z-index:2;padding:9px 10px;background:var(--bg2);color:var(--text);font-size:.76rem;border-bottom:2px solid var(--border)}',
+      '#ce-wrap table.ce-reg th.h-ent{color:#15803D}#ce-wrap table.ce-reg th.h-usc{color:#B91C1C}',
+      '#ce-wrap table.ce-reg tbody td{padding:7px 10px;vertical-align:middle}',
+      '#ce-wrap table.ce-reg tbody tr:nth-child(even){background:rgba(100,116,139,.07)}',
+      '#ce-wrap table.ce-reg tbody tr:hover{background:rgba(37,99,235,.08)}',
+      '#ce-wrap table.ce-reg td.data{white-space:nowrap;color:var(--text2);font-weight:700;font-variant-numeric:tabular-nums}',
+      '#ce-wrap table.ce-reg td.desc{min-width:220px}#ce-wrap table.ce-reg td.desc b{font-weight:700}',
+      '#ce-wrap table.ce-reg td.cat{color:var(--text2);white-space:nowrap}',
+      '#ce-wrap .ce-reg-stato{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--text3);font-size:.7rem;font-weight:700;white-space:nowrap}',
+      '#ce-wrap .ce-reg-stato.prev{border-color:#F59E0B;color:#B45309;background:rgba(245,158,11,.10)}',
+      '#ce-wrap table.ce-reg td.n{font-weight:800}',
+      '#ce-wrap .ce-reg-pos{color:#15803D!important}#ce-wrap .ce-reg-neg{color:#B91C1C!important}',
+      '#ce-wrap table.ce-reg td.saldo{font-weight:800}',
+      '#ce-wrap table.ce-reg td.saldo span{display:inline-block;min-width:96px;padding:3px 8px;border-radius:8px;text-align:right}',
+      '#ce-wrap table.ce-reg td.saldo.pos span{color:#15803D;background:rgba(22,163,74,.11)}',
+      '#ce-wrap table.ce-reg td.saldo.neg span{color:#B91C1C;background:rgba(220,38,38,.11)}',
+      '#ce-wrap table.ce-reg tfoot td{padding:9px 10px;background:var(--bg2)}',
+      '@media(max-width:760px){#ce-wrap .ce-rd-controls{align-items:center}#ce-wrap .ce-rd-mostra{flex:0 0 auto}#ce-wrap .ce-rd-anno-sel{flex:0 0 auto}#ce-wrap table.ce-reg{min-width:620px;font-size:.84rem}#ce-wrap table.ce-reg td.desc{min-width:180px}#ce-wrap .ce-reg-scroll{max-height:68vh}}',
       '@media(max-width:760px){#ce-wrap .ce-rd-title{font-size:1.2rem}#ce-wrap .ce-rd-controls{margin-left:0;justify-content:flex-start;width:100%}#ce-wrap .ce-rd-seg{flex-wrap:wrap}#ce-wrap .ce-rd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ce-wrap .ce-rd-card{padding:8px 9px}#ce-wrap .ce-rd-card .val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.08rem}#ce-wrap .ce-rd-nav button{min-width:calc(50% - 6px)}#ce-wrap .ce-rd-actions .btn{flex:1 1 calc(50% - 6px)}#ce-wrap .ce-rd-form-grid{grid-template-columns:1fr!important}#ce-wrap .ce-rd-form-grid>div{min-width:0!important;width:100%}#ce-wrap .ce-rd-row .main{min-width:0;flex:1 1 100%}#ce-wrap .ce-grid{grid-template-columns:1fr!important}#ce-wrap .ce-riga,#ce-wrap .ce-sez{padding-left:12px!important;padding-right:12px!important;flex-wrap:wrap}#ce-wrap .ce-rd-second{align-items:flex-start}#ce-wrap .ce-rd-second-group{flex:1 1 100%;align-items:center}#ce-wrap .ce-rd-second .lab{flex:0 0 104px;text-align:left}#ce-wrap .ce-rd-second .ce-rd-seg{flex:1;min-width:0}#ce-wrap .ce-rd-second .ce-rd-seg button{flex:1;padding-left:8px;padding-right:8px}#ce-wrap .ce-rd-group-h{align-items:flex-start}#ce-wrap .ce-rd-form .fselect{font-size:.92rem}}'
     ].join('\n');
     document.head.appendChild(st);
@@ -4098,7 +4126,7 @@ window.__ceInternals = {
       n:registroRows.length};
     var voci=[];
     try{ voci=_ceVociAnno(anno).filter(function(v){return v&&!v.eliminata&&(ambitoFiltro==='tutti'||ambitoVoce(v)===ambitoFiltro);}); }catch(e){}
-    var sig=['v246',anno,doc,vista,vistaBilancio,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
+    var sig=['v247',anno,doc,vista,vistaBilancio,prosp,ambitoFiltro,sel.entrate,sel.uscite,sel.n,registroFiltro.mese,registroFiltro.categoria,registroFiltro.q,
       registroRows.map(function(r){return [r.data,r.descrizione,r.categoria,r.entrata,r.uscita,r.saldo].join(':');}).join(','),
       voci.map(function(v){return [v.id,v.etichetta,v.importo,v.sezione,v.data,v.natura,v.ambito,v.categoriaSpesa,v.ricorrenza,v.costoFissoId].join(':');}).join(','),
       ultimoEliminato?ultimoEliminato.id:''].join('|');
@@ -4165,7 +4193,7 @@ window.__ceInternals = {
       var mesi=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
       var totRegE=registroRowsFiltrati.reduce(function(x,r){return x+r.entrata;},0);
       var totRegU=registroRowsFiltrati.reduce(function(x,r){return x+r.uscita;},0);
-      registroHtml='<div class="ce-rd-groups"><div class="ce-rd-groups-h"><b>Registro contabile</b><span>'+ambitoNome+' · '+anno+' · '+registroRowsFiltrati.length+' movimenti · previste incluse, pipeline senza data escluso</span></div>'
+      registroHtml='<div class="ce-rd-groups"><div class="ce-reg-head"><span class="tit">Registro contabile</span><span class="anno">Anno '+anno+'</span><span class="meta">Mostra: '+ambitoNome+' · '+registroRowsFiltrati.length+' movimenti · previste incluse, pipeline senza data escluso</span></div>'
         +'<div class="ce-reg-tools"><input id="ce-reg-q" class="finput cerca" type="search" placeholder="Cerca descrizione o categoria" value="'+esc(registroFiltro.q)+'" oninput="__ceRegistroFiltro(\'q\',this.value)">'
         +'<select class="fselect" onchange="__ceRegistroFiltro(\'mese\',this.value)"><option value="">Tutti i mesi</option>'
         +mesi.map(function(m,i){var v=String(i+1).padStart(2,'0');return '<option value="'+v+'"'+(registroFiltro.mese===v?' selected':'')+'>'+m+'</option>';}).join('')+'</select>'
@@ -4173,9 +4201,9 @@ window.__ceInternals = {
         +categorie.map(function(c){return '<option value="'+esc(c)+'"'+(registroFiltro.categoria===c?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select>'
         +'<button class="btn btn-outline btn-sm" onclick="__ceRegistroCSV()">Export CSV</button>'
         +'<button class="btn btn-outline btn-sm" onclick="__ceRegistroStampa()">Stampa / PDF</button></div>'
-        +'<div class="ce-reg-scroll"><table class="ce-reg"><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="n">Entrata</th><th class="n">Uscita</th><th class="n">Saldo progressivo</th></tr></thead><tbody>'
+        +'<div class="ce-reg-scroll"><table class="ce-reg"><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="n h-ent">Entrata</th><th class="n h-usc">Uscita</th><th class="n">Saldo progressivo</th></tr></thead><tbody>'
         +(registroRowsFiltrati.length?registroRowsFiltrati.map(function(r){
-          return '<tr><td>'+esc(r.data)+'</td><td><b>'+esc(r.descrizione)+'</b>'+(r.stato?' <span class="'+(r.stato==='Prevista'?'ce-reg-prev':'')+'" style="color:var(--text3);font-size:.74rem">· '+esc(r.stato)+'</span>':'')+'</td><td>'+esc(r.categoria)+'</td><td class="n" style="color:#15803D">'+(r.entrata?_ceE(r.entrata):'')+'</td><td class="n" style="color:#B91C1C">'+(r.uscita?_ceE(r.uscita):'')+'</td><td class="n"><b>'+_ceE(r.saldo)+'</b></td></tr>';
+          return '<tr><td class="data">'+esc(r.data)+'</td><td class="desc"><b>'+esc(r.descrizione)+'</b>'+(r.stato?'<span class="ce-reg-stato'+(r.stato==='Prevista'?' prev':'')+'">'+esc(r.stato)+'</span>':'')+'</td><td class="cat">'+esc(r.categoria)+'</td><td class="n ce-reg-pos">'+(r.entrata?'+'+_ceE(r.entrata):'—')+'</td><td class="n ce-reg-neg">'+(r.uscita?'−'+_ceE(r.uscita):'—')+'</td><td class="n saldo '+(r.saldo>=0?'pos':'neg')+'"><span>'+(r.saldo<0?'−':'')+_ceE(Math.abs(r.saldo))+'</span></td></tr>';
         }).join(''):'<tr><td colspan="6" class="ce-rd-empty">Nessun movimento con questi filtri.</td></tr>')
         +'</tbody><tfoot><tr><td colspan="3">Totali selezione</td><td class="n">'+_ceE(totRegE)+'</td><td class="n">'+_ceE(totRegU)+'</td><td class="n">'+_ceE(totRegE-totRegU)+'</td></tr></tfoot></table></div></div>';
     }
@@ -4188,11 +4216,10 @@ window.__ceInternals = {
     var div=document.createElement('div');
     div.id='ce-separato'; div.className='ce-rd'; div.dataset.sig=sig;
     div.innerHTML=''
-      +'<div class="ce-rd-head"><div><div class="ce-rd-title">Bilancio</div>'
-+'</div>'
-      +'<div class="ce-rd-controls"><div class="ce-rd-seg" aria-label="Ambito bilancio">'
+      +'<div class="ce-rd-head"><div><div class="ce-rd-title">Bilancio</div><span class="ce-rd-anno">Anno contabile <b>'+anno+'</b></span></div>'
+      +'<div class="ce-rd-controls"><span class="ce-rd-mostra">Mostra:</span><div class="ce-rd-seg" aria-label="Mostra ambito bilancio">'
       +seg('agenzia','Agenzia')+seg('personale','Personale','personale')+'</div>'
-      +'<select class="fselect" title="Anno" style="width:auto;padding:8px 30px 8px 12px;font-weight:700" onchange="_ceCambiaAnno(this.value)">'
+      +'<select class="fselect ce-rd-anno-sel" title="Anno contabile" aria-label="Anno contabile" onchange="_ceCambiaAnno(this.value)">'
       +anni.map(function(x){return '<option value="'+x+'"'+(x===anno?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div></div>'
       +'<div class="ce-rd-cards">'
       +card('Entrate',sel.entrate,'#16A34A',ambitoNome+' · '+vistaNome+' · '+anno)
@@ -4220,7 +4247,7 @@ window.__ceInternals = {
     corpo.classList.toggle('ce-registro-on',vistaBilancio==='registro');
     if(registroFocusQ){ registroFocusQ=false; var qEl=document.getElementById('ce-reg-q');
       if(qEl){ qEl.focus(); try{qEl.setSelectionRange(qEl.value.length,qEl.value.length);}catch(e){} } }
-    console.info(LOG,'bilancio v246 A+B: Agenzia/Personale, Effettivo/Provvisorio/Registro/Confronto',doc,ambitoFiltro,vistaBilancio);
+    console.info(LOG,'bilancio v247 registro grafico: Agenzia/Personale, Effettivo/Provvisorio/Registro/Confronto',doc,ambitoFiltro,vistaBilancio);
   }
 
   /* Form voce: tutti i campi decisionali visibili in una griglia unica. */
