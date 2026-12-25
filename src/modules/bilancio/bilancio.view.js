@@ -6857,7 +6857,7 @@ window.__ceInternals = {
   console.info(LOG,'landing valutazione collegata a Lead Web/Centrale');
 })();
 
-/* ═══ v236/v243: sblocco impronta/volto con passkey WebAuthn ═══
+/* ═══ v236/v243/v257: avvio/sblocco impronta/volto passkey WebAuthn ═══
    Registrazione in Backup/Sicurezza, pulsante sul login e overlay di blocco
    SOLO sul dispositivo mobile registrato con autenticatore piattaforma.
    Su PC/desktop niente overlay né richiesta biometrica: accesso normale con
@@ -6867,7 +6867,7 @@ window.__ceInternals = {
 (function(){
   if(window.__v236PasskeyPatch) return; window.__v236PasskeyPatch=true;
   var state={busy:false,msg:'',devices:null,support:null,locked:false,initialChecked:false,phase:'',serverChecked:false,serverError:'',listRequestedFor:'',lastError:(function(){try{return localStorage.getItem('v255_passkey_last_error')||'';}catch(e){return '';}})(),
-    prevLoginVisible:true,passwordLoginAt:0,lastRenderSig:''};
+    prevLoginVisible:true,passwordLoginAt:0,lastRenderSig:'',startupGate:false,autoTried:false,authResolved:false,authHooked:false,passwordFallback:false,startedAt:Date.now()};
   function $(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function toast(m){if(typeof window.showToast==='function')window.showToast(m,'','#B45309');}
@@ -6953,10 +6953,10 @@ window.__ceInternals = {
       +'.v236-tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.v236-tools input,.v236-tools select{min-height:34px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;max-width:100%}'
       +'.v236 .grow{flex:1 1 190px}.v236 .msg{margin-top:8px;font-weight:650}.v236 .ok{color:#15803D}.v236 .warn{color:#B45309}'
       +'.v236-device{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:7px 0;border-top:1px solid var(--border)}.v236-device .main{flex:1;min-width:180px}.v236-device small{display:block;color:var(--text3)}'
-      +'#v236-login-btn{width:100%;margin-top:10px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:inherit;font:inherit;font-weight:800;cursor:pointer}'
+      +'#v236-login-btn{display:block;width:100%;margin-top:12px;min-height:58px;border-radius:12px;border:0;background:#C9A84C;color:#0D1B2A;font:inherit;font-size:1.05rem;font-weight:900;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.18)}'
       +'#v236-lock{position:fixed;inset:0;z-index:10002;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(8,20,38,.97);color:#fff;text-align:center}'
       +'#v236-lock .box{max-width:420px;width:100%}.v236-lock-icon{font-size:3rem;line-height:1}#v236-lock h2{margin:12px 0 6px}#v236-lock p{color:rgba(255,255,255,.78);line-height:1.45}'
-      +'#v236-lock button{width:100%;min-height:48px;margin-top:10px;border-radius:11px;border:0;font:inherit;font-weight:850;cursor:pointer}'
+      +'#v236-lock button{width:100%;min-height:64px;margin-top:12px;border-radius:14px;border:0;font:inherit;font-size:1.08rem;font-weight:900;cursor:pointer}'
       +'#v236-unlock-btn{background:#C9A84C;color:#0D1B2A}#v236-password-btn{display:block!important;visibility:visible!important;opacity:1!important;background:rgba(255,255,255,.13);color:#fff;border:1px solid rgba(255,255,255,.3)!important}'
       +'#v236-lock .msg{min-height:24px;margin-top:10px;color:#FCD34D;font-weight:700}'
       +'.v236-status{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px;margin:8px 0}.v236-status>div{border:1px solid var(--border);border-radius:9px;padding:8px;background:var(--bg)}.v236-status b{display:block;font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}.v236-field{display:flex;flex-direction:column;gap:4px;font-weight:700}.v236-field span{font-size:.78rem}.v236-register{white-space:normal;line-height:1.25}'
@@ -6966,9 +6966,9 @@ window.__ceInternals = {
   function ensureLock(){
     style();var el=$('v236-lock');if(el)return el;
     el=document.createElement('div');el.id='v236-lock';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
-    el.innerHTML='<div class="box"><div class="v236-lock-icon" aria-hidden="true">🔐</div><h2>Gestionale bloccato</h2>'
-      +'<p>Sblocca con impronta, volto o PIN del dispositivo. La passkey riapre la sessione già attiva; se è scaduta servirà la password.</p>'
-      +'<button id="v236-unlock-btn" onclick="__v236Unlock()">Sblocca con impronta o volto</button>'
+    el.innerHTML='<div class="box"><div class="v236-lock-icon" aria-hidden="true">👆</div><h2>Accesso con impronta</h2>'
+      +'<p>Conferma con impronta, volto o PIN del telefono per entrare nel gestionale.</p>'
+      +'<button id="v236-unlock-btn" onclick="__v236Unlock()">Tocca per impronta</button>'
       +'<button id="v236-password-btn" onclick="__v236PasswordFallback()">Usa la password</button>'
       +'<div class="msg" id="v236-lock-msg" role="status"></div></div>';
     document.body.appendChild(el);return el;
@@ -6982,12 +6982,20 @@ window.__ceInternals = {
     try{return Number(sessionStorage.getItem('v236_last_activity')||0)||Date.now();}catch(e){return Date.now();}
   }
   function lock(reason){
-    if(!canBiometricLock()||!firebaseUser()||loginVisible()){hideLockIfDesktop();return;}
+    if(!isMobileDevice()||!marker()||state.support===false){hideLockIfDesktop();return;}
     var el=ensureLock();el.style.display='flex';state.locked=true;setLockMsg(reason||'');
-    var b=$('v236-unlock-btn');if(b)setTimeout(function(){b.focus();},50);
+    var ls=$('login-screen');if(ls)ls.style.visibility='hidden';
+    var b=$('v236-unlock-btn');if(b){b.disabled=state.busy;b.textContent=state.busy?'Conferma sul telefono…':'Tocca per impronta';setTimeout(function(){try{b.focus();}catch(e){}},50);}
+  }
+  function showPasswordLogin(msg){
+    state.startupGate=false;state.locked=false;
+    var el=$('v236-lock');if(el)el.style.display='none';
+    var ls=$('login-screen');if(ls){ls.style.display='flex';ls.style.visibility='visible';}
+    if(msg&&typeof window._loginSetError==='function')window._loginSetError(msg,'info');
+    renderLoginButton();
   }
   function unlockUi(){
-    var el=$('v236-lock');if(el)el.style.display='none';state.locked=false;touch();render();
+    var el=$('v236-lock');if(el)el.style.display='none';state.locked=false;state.startupGate=false;state.initialChecked=true;var ls=$('login-screen');if(ls)ls.style.visibility='visible';touch();render();
   }
   function renderLoginButton(){
     var btn=$('login-btn');if(!btn)return;
@@ -6995,7 +7003,7 @@ window.__ceInternals = {
     if(!canBiometricLock()){if(old)old.remove();return;}
     if(!old){
       old=document.createElement('button');old.id='v236-login-btn';old.type='button';
-      old.textContent='Sblocca con impronta o volto';
+      old.textContent='👆 Tocca per impronta';
       old.onclick=function(){window.__v236Unlock(true);};
       btn.parentNode.insertBefore(old,btn.nextSibling);
     }
@@ -7107,13 +7115,11 @@ window.__ceInternals = {
     var m=marker();if(!m){toast('Passkey non attiva su questo dispositivo');return;}
     var user=firebaseUser();
     if(!user){
-      var msg='Sessione scaduta: accedi con la password. La passkey sblocca solo una sessione già attiva.';
-      setLockMsg(msg);state.msg=msg;
-      if(fromLogin&&typeof window._loginSetError==='function')window._loginSetError(msg,'info');
-      render();return;
+      var msg='Sessione scaduta: accedi una volta con la password, poi l’impronta partirà all’avvio.';
+      state.msg=msg;showPasswordLogin(msg);render();return;
     }
     if(m.uid&&m.uid!==user.uid){setLockMsg('Passkey registrata per un altro account: usa la password.');return;}
-    state.busy=true;setLockMsg('Conferma con impronta, volto o PIN…');render();
+    state.busy=true;lock('Conferma con impronta, volto o PIN…');render();
     try{
       var opt=await api({action:'auth-options',credentialId:m.credentialId});
       var assertion=await navigator.credentials.get({publicKey:{
@@ -7129,14 +7135,16 @@ window.__ceInternals = {
       state.msg='Sblocco riuscito con impronta/volto.';rememberError('');
       unlockUi();
     }catch(e){
-      var msg=friendlyError(e,'lo sblocco');setLockMsg(msg);state.msg=msg;rememberError(msg);
+      var msg=(e&&e.name==='NotAllowedError')?'Tocca il pulsante grande e conferma con impronta, volto o PIN.':friendlyError(e,'lo sblocco');
+      setLockMsg(msg);state.msg=msg;if(!(e&&e.name==='NotAllowedError'))rememberError(msg);
       if(fromLogin&&typeof window._loginSetError==='function')window._loginSetError(msg,'warning');
     }
-    state.busy=false;state.lastRenderSig='';render();
+    state.busy=false;if(state.locked)lock(state.msg);state.lastRenderSig='';render();
   };
   window.__v236PasswordFallback=function(){
+    state.passwordFallback=true;state.initialChecked=true;state.startupGate=false;
     var el=$('v236-lock');if(el)el.style.display='none';state.locked=false;
-    var ls=$('login-screen');if(ls)ls.style.display='flex';
+    var ls=$('login-screen');if(ls){ls.style.display='flex';ls.style.visibility='visible';}
     var m=marker(),eu=$('login-user');if(eu&&m&&m.email)eu.value=m.email;
     var ep=$('login-pwd');if(ep)setTimeout(function(){ep.focus();},80);
     if(typeof window._loginSetError==='function')window._loginSetError('Accedi con la password per continuare.','info');
@@ -7180,28 +7188,52 @@ window.__ceInternals = {
     if(canBiometricLock()&&firebaseUser()&&!loginVisible()&&mins>0&&hiddenAt&&Date.now()-hiddenAt>mins*60000)lock('Bloccato dopo inattività.');
     render();
   });
+  function hookAuth(){
+    if(state.authHooked)return;
+    try{
+      var auth=window.firebase&&firebase.auth&&firebase.auth();
+      if(!auth||!auth.onAuthStateChanged)return;
+      state.authHooked=true;
+      auth.onAuthStateChanged(function(user){
+        state.authResolved=true;
+        if(user&&isMobileDevice()&&marker()&&!state.initialChecked&&!state.passwordFallback&&Date.now()-state.passwordLoginAt>=20000){
+          state.startupGate=true;lock('Sessione attiva: conferma con impronta per entrare.');
+          if(!state.autoTried){state.autoTried=true;setTimeout(function(){window.__v236Unlock();},80);}
+        }else if(!user&&state.startupGate&&!state.passwordFallback){
+          showPasswordLogin('Sessione scaduta: accedi una volta con la password, poi l’impronta partirà all’avvio.');
+        }
+      });
+    }catch(e){}
+  }
   function tick(){
-    hideLockIfDesktop();
-    var visible=loginVisible(),user=firebaseUser(),m=canBiometricLock()?marker():null;
-    if(state.prevLoginVisible&&!visible&&user){
-      if(Date.now()-state.passwordLoginAt<20000){state.initialChecked=true;touch();}
-      else if(m&&!state.initialChecked){state.initialChecked=true;lock('Sessione ripristinata: sblocca con impronta o volto.');}
+    hideLockIfDesktop();hookAuth();
+    var visible=loginVisible(),user=firebaseUser(),m=isMobileDevice()?marker():null;
+    /* v257: sul telefono registrato niente email/password all'avvio.
+       Schermata impronta subito, anche mentre Firebase ripristina sessione. */
+    if(m&&state.support!==false&&!state.initialChecked&&!state.passwordFallback&&Date.now()-state.passwordLoginAt>=20000){
+      state.startupGate=true;
+      lock(user?'Sessione attiva: conferma con impronta per entrare.':'Verifica sessione in corso…');
+      if(user&&!state.autoTried){state.autoTried=true;setTimeout(function(){window.__v236Unlock();},80);}
+      else if(!user&&state.authResolved){showPasswordLogin('Sessione scaduta: accedi una volta con la password, poi l’impronta partirà all’avvio.');}
+      else if(!user&&Date.now()-state.startedAt>12000){setLockMsg('Verifica sessione lenta: tocca per impronta oppure usa la password.');}
     }
-    if(!visible&&user&&m&&!state.initialChecked){
-      state.initialChecked=true;
-      if(Date.now()-state.passwordLoginAt<20000)touch();
-      else lock('Sessione attiva: sblocca con impronta o volto.');
+    if(state.prevLoginVisible&&!visible&&user){
+      if(Date.now()-state.passwordLoginAt<20000){state.initialChecked=true;state.startupGate=false;touch();}
+      else if(m&&!state.initialChecked){state.initialChecked=true;lock('Sessione ripristinata: conferma con impronta per entrare.');if(!state.autoTried){state.autoTried=true;setTimeout(function(){window.__v236Unlock();},80);}}
+    }
+    if(!visible&&user&&m&&state.locked===false&&state.startupGate&&!state.autoTried){
+      state.autoTried=true;lock('Sessione attiva: conferma con impronta per entrare.');setTimeout(function(){window.__v236Unlock();},80);
     }
     state.prevLoginVisible=visible;
     var mins=timeoutMinutes();
-    if(m&&user&&!visible&&!state.locked&&mins>0&&Date.now()-lastActivity()>mins*60000)lock('Bloccato dopo inattività.');
+    if(m&&user&&!visible&&!state.locked&&state.initialChecked&&mins>0&&Date.now()-lastActivity()>mins*60000)lock('Bloccato dopo inattività.');
     render();
   }
-  checkSupport().then(function(){state.lastRenderSig='';render();});
-  render();touch();
-  var tries=0,iv=setInterval(function(){tick();if(++tries>=80)clearInterval(iv);},1000);
+  checkSupport().then(function(ok){state.lastRenderSig='';if(!ok&&state.startupGate)showPasswordLogin('Impronta non disponibile in questo browser: accedi con la password.');tick();});
+  tick();touch();
+  var tries=0,iv=setInterval(function(){tick();if(++tries>=160)clearInterval(iv);},250);
   setInterval(tick,15000);
-  console.info('[v243] Passkey impronta/volto solo mobile registrato; su PC accesso con password');
+  console.info('[v257] Avvio impronta automatico su telefono registrato; PC/password fallback');
 })();
 
 /* ═══ v237: accesso mobile diretto a impronta/volto ═══
