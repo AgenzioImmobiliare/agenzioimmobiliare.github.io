@@ -6866,7 +6866,7 @@ window.__ceInternals = {
    revocata resta obbligatoria la password. Nessuna sezione protetta toccata. */
 (function(){
   if(window.__v236PasskeyPatch) return; window.__v236PasskeyPatch=true;
-  var state={busy:false,msg:'',devices:null,support:null,locked:false,initialChecked:false,
+  var state={busy:false,msg:'',devices:null,support:null,locked:false,initialChecked:false,phase:'',serverChecked:false,serverError:'',listRequestedFor:'',lastError:(function(){try{return localStorage.getItem('v255_passkey_last_error')||'';}catch(e){return '';}})(),
     prevLoginVisible:true,passwordLoginAt:0,lastRenderSig:''};
   function $(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -6916,7 +6916,7 @@ window.__ceInternals = {
     var r=await fetch(workerDefault()+'/webauthn',{method:'POST',headers:{'Content-Type':'application/json',
       'Authorization':'Bearer '+(await user.getIdToken())},body:JSON.stringify(payload)});
     var d=await r.json().catch(function(){return{};});
-    if(!r.ok||!d.ok)throw new Error(d.error||('Worker passkey HTTP '+r.status));
+    if(!r.ok||!d.ok){var err=new Error(d.error||('Worker passkey HTTP '+r.status));err.status=r.status;err.action=payload&&payload.action;throw err;}
     return d;
   }
   async function checkSupport(){
@@ -6927,12 +6927,25 @@ window.__ceInternals = {
     }catch(e){state.support=false;}
     return state.support;
   }
-  function friendlyError(e){
-    if(e&&e.name==='NotAllowedError')return 'Operazione annullata o biometria non riconosciuta. Riprova oppure usa la password.';
-    if(e&&e.name==='InvalidStateError')return 'Passkey già registrata su questo dispositivo.';
-    if(e&&e.name==='NotSupportedError')return 'Questo browser/dispositivo non supporta impronta o volto per il gestionale.';
-    return (e&&e.message)||String(e);
+  function friendlyError(e,phase){
+    var m=String((e&&e.message)||e||''),where=phase?(' durante '+phase):'';
+    if(e&&e.name==='NotAllowedError')return 'Registrazione non completata'+where+': conferma annullata, tempo scaduto o impronta/volto non riconosciuti. Riprova e completa la conferma sul telefono.';
+    if(e&&e.name==='InvalidStateError')return 'Sul telefono esiste già una passkey per il gestionale, ma non risulta collegata in questa schermata. Premi di nuovo “Attiva impronta / volto”: verrà creata e collegata una nuova registrazione.';
+    if(e&&e.name==='NotSupportedError')return 'Questo browser o telefono non supporta la passkey con impronta/volto. Aggiorna Chrome e verifica che impronta o volto siano attivi nelle impostazioni del telefono.';
+    if(e&&e.name==='SecurityError')return 'Il telefono ha bloccato la passkey per sicurezza'+where+'. Apri il gestionale dal suo indirizzo ufficiale in Chrome, non da un’anteprima o da un’altra app, poi riprova.';
+    if(e&&e.name==='AbortError')return 'Operazione interrotta'+where+'. Riprova senza chiudere la schermata.';
+    if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'Connessione al server passkey non riuscita'+where+'. Controlla internet e riprova: la registrazione non è stata completata.';
+    if(/Sessione Firebase|Accesso gestionale richiesto|401/i.test(m)||(e&&e.status===401))return 'Sessione scaduta o non autorizzata'+where+'. Esci, accedi di nuovo con email e password, poi attiva subito impronta/volto.';
+    if(/Origine|RP ID|cross-origin|403/i.test(m)||(e&&e.status===403))return 'Indirizzo del gestionale non riconosciuto dal server passkey'+where+'. Apri https://agenzioimmobiliare.github.io/ in Chrome e riprova da lì.';
+    if(/Challenge.*scaduta|410/i.test(m)||(e&&e.status===410))return 'Tempo per confermare scaduto'+where+'. Premi di nuovo “Attiva impronta / volto” e conferma subito.';
+    if(/Challenge/i.test(m))return 'Conferma passkey non più valida'+where+'. Premi di nuovo “Attiva impronta / volto”.';
+    if(/verifica utente|impronta, volto o PIN/i.test(m))return 'Serve conferma con impronta, volto o PIN del telefono'+where+': senza questa verifica la passkey non viene attivata.';
+    if(/non trovata|revocata|404/i.test(m)||(e&&e.status===404))return 'Passkey non trovata sul server o revocata'+where+'. Registra di nuovo questo telefono.';
+    if(/altro account|409/i.test(m)||(e&&e.status===409))return 'Questa passkey risulta collegata a un altro account'+where+'. Accedi con l’account corretto oppure registra una nuova passkey.';
+    if(e&&e.status>=500)return 'Errore temporaneo del server passkey'+where+' (HTTP '+e.status+'). Riprova tra qualche minuto; se resta, segnala questo messaggio.';
+    return 'Registrazione non completata'+where+': '+(m||'errore sconosciuto')+'. Riprova; se resta, manda uno screenshot di questo messaggio.';
   }
+  function rememberError(msg){state.lastError=msg||'';try{if(msg)localStorage.setItem('v255_passkey_last_error',msg);else localStorage.removeItem('v255_passkey_last_error');}catch(e){}}
   function style(){
     if($('v236-style'))return;var st=document.createElement('style');st.id='v236-style';
     st.textContent='.v236{font-family:inherit;margin:0 0 10px;padding:11px;border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text);font-size:.86rem;line-height:1.42}'
@@ -6946,7 +6959,8 @@ window.__ceInternals = {
       +'#v236-lock button{width:100%;min-height:48px;margin-top:10px;border-radius:11px;border:0;font:inherit;font-weight:850;cursor:pointer}'
       +'#v236-unlock-btn{background:#C9A84C;color:#0D1B2A}#v236-password-btn{display:block!important;visibility:visible!important;opacity:1!important;background:rgba(255,255,255,.13);color:#fff;border:1px solid rgba(255,255,255,.3)!important}'
       +'#v236-lock .msg{min-height:24px;margin-top:10px;color:#FCD34D;font-weight:700}'
-      +'@media(max-width:640px){.v236-tools>*{flex:1 1 100%}}';
+      +'.v236-status{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px;margin:8px 0}.v236-status>div{border:1px solid var(--border);border-radius:9px;padding:8px;background:var(--bg)}.v236-status b{display:block;font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}.v236-field{display:flex;flex-direction:column;gap:4px;font-weight:700}.v236-field span{font-size:.78rem}.v236-register{white-space:normal;line-height:1.25}'
+      +'@media(max-width:640px){.v236-tools{display:grid;grid-template-columns:1fr}.v236-tools>*{width:100%;min-width:0}.v236-tools input,.v236-tools select,.v236-tools button{width:100%;min-height:44px}.v236-status{grid-template-columns:1fr}}';
     document.head.appendChild(st);
   }
   function ensureLock(){
@@ -6988,8 +7002,8 @@ window.__ceInternals = {
     old.disabled=state.busy;
   }
   function deviceHtml(){
-    if(state.devices===null)return '<div class="sub">Dispositivi registrati: premi “Aggiorna dispositivi”.</div>';
-    if(!state.devices.length)return '<div class="sub">Nessun dispositivo passkey registrato per questo account.</div>';
+    if(state.devices===null)return '<div class="sub">Server: verifica dispositivi in corso o da avviare con “Aggiorna dispositivi”.</div>';
+    if(!state.devices.length)return '<div class="sub">Server: nessun dispositivo passkey registrato per questo account.</div>';
     return state.devices.map(function(d){
       return '<div class="v236-device"><span class="main"><b>'+esc(d.label)+'</b>'+(d.current?' · questo dispositivo':'')
         +'<small>Registrato '+(d.createdAt?esc(new Date(d.createdAt).toLocaleString('it-IT')):'—')
@@ -7004,17 +7018,22 @@ window.__ceInternals = {
     var sec=$('sec-backup');if(!sec)return;
     var m=marker(),user=firebaseUser();
     var mobile=isMobileDevice();
-    var sig=JSON.stringify([m,state.devices,state.msg,state.busy,state.support,!!user,timeoutMinutes(),mobile]);
+    var sig=JSON.stringify([m,state.devices,state.msg,state.busy,state.support,!!user,timeoutMinutes(),mobile,state.phase,state.serverChecked,state.serverError,state.lastError]);
+    if(user&&mobile&&sec.classList.contains('active')&&state.devices===null&&!state.busy&&state.listRequestedFor!==user.uid){state.listRequestedFor=user.uid;setTimeout(function(){window.__v236List(true);},0);}
     if(sig===state.lastRenderSig&&$('v236-passkey-panel'))return;state.lastRenderSig=sig;
     var html='<h3>Sblocco con impronta o volto</h3><div class="sub">Passkey WebAuthn verificata dal Worker, attiva solo sul telefono registrato. '
       +'Su PC niente sblocco biometrico: accesso normale con password. Sblocca la sessione Firebase già attiva; '
       +'se la sessione scade o viene revocata, la password resta obbligatoria.</div>'
-      +'<div class="v236-tools"><input id="v236-label" class="grow" maxlength="80" placeholder="Nome dispositivo (es. Telefono Vincenzo)" value="'+esc(m&&m.label||'Telefono Vincenzo')+'" aria-label="Nome dispositivo">'
-      +'<select id="v236-timeout" aria-label="Timeout blocco automatico" onchange="__v236Timeout(this.value)">'
+      +'<div class="v236-status"><div><b>Questo telefono</b>'+(mobile?(m?'<span class="ok">Attivo in locale</span>':'<span class="warn">Non attivo in locale</span>'):'PC: solo password')+'</div>'
+      +'<div><b>Server</b>'+(state.devices===null?(state.serverError?'<span class="warn">Verifica non riuscita</span>':'Da verificare'):state.devices.length?(state.devices.some(function(d){return d.current;})?'<span class="ok">Questo telefono collegato</span>':'<span class="warn">'+state.devices.length+' dispositivo/i, ma non questo telefono</span>'):'<span class="warn">Nessun dispositivo registrato</span>')+'</div>'
+      +'<div><b>Biometria telefono</b>'+(state.support===true?'<span class="ok">Disponibile</span>':state.support===false?'<span class="warn">Non rilevata</span>':'Verifica in corso')+'</div></div>'
+      +(state.phase&&state.busy?'<div class="msg" role="status">'+esc(state.phase)+'…</div>':'')
+      +'<div class="v236-tools"><label class="v236-field grow"><span>Nome dispositivo</span><input id="v236-label" class="grow" maxlength="80" placeholder="Nome dispositivo (es. Telefono Vincenzo)" value="'+esc(m&&m.label||'Telefono Vincenzo')+'" aria-label="Nome dispositivo"></label>'
+      +'<label class="v236-field"><span>Blocco automatico</span><select id="v236-timeout" aria-label="Timeout blocco automatico" onchange="__v236Timeout(this.value)">'
       +[[5,'Blocca dopo 5 minuti'],[15,'Blocca dopo 15 minuti'],[30,'Blocca dopo 30 minuti'],[60,'Blocca dopo 1 ora'],[0,'Nessun blocco per inattività']]
         .map(function(o){return '<option value="'+o[0]+'"'+(timeoutMinutes()===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')
-      +'</select>'
-      +'<button class="btn btn-primary btn-sm" '+(state.busy||!user||!mobile?'disabled title="Attivazione solo dal telefono"':'')+' onclick="__v236Register()">'+(mobile?(m?'Registra di nuovo questo dispositivo':'Attiva impronta / volto'):'Attiva dal telefono')+'</button>'
+      +'</select></label>'
+      +'<button class="btn btn-primary btn-sm v236-register" '+(state.busy||!user||!mobile?'disabled title="Attivazione solo dal telefono"':'')+' onclick="__v236Register()">'+(mobile?(m?'Registra di nuovo questo dispositivo':'Attiva impronta / volto'):'Attiva dal telefono')+'</button>'
       +(m&&mobile?'<button class="btn btn-outline btn-sm" '+(state.busy?'disabled':'')+' onclick="__v236Unlock()">Prova sblocco</button>'
         +'<button class="btn btn-outline btn-sm" onclick="__v236LockNow()">Blocca ora</button>':'')
       +(m?'<button class="btn btn-outline btn-sm" onclick="__v236DisableLocal()">Disattiva su questo dispositivo</button>':'')
@@ -7024,7 +7043,8 @@ window.__ceInternals = {
       +(state.support===false?' · <span class="warn">biometria WebAuthn non rilevata</span>':'')
       +(!user?' · <span class="warn">accedi con password per attivarlo</span>':'')+'</div>'
       +deviceHtml()
-      +(state.msg?'<div class="msg">'+esc(state.msg)+'</div>':'');
+      +(state.msg?'<div class="msg" role="status">'+esc(state.msg)+'</div>':'')
+      +(!m&&state.lastError&&state.lastError!==state.msg?'<div class="msg warn" role="alert">Ultimo tentativo: '+esc(state.lastError)+'</div>':'');
     var old=$('v236-passkey-panel');
     if(old){old.innerHTML=html;return;}
     var div=document.createElement('div');div.id='v236-passkey-panel';div.className='v236';div.innerHTML=html;
@@ -7037,33 +7057,49 @@ window.__ceInternals = {
   window.__v236Register=async function(){
     if(state.busy)return;
     if(!isMobileDevice()){state.msg='Su PC niente impronta/volto: attiva lo sblocco dal telefono. Qui accedi con la password.';state.lastRenderSig='';render();return;}
-    if(!await checkSupport()){state.msg='Impronta/volto WebAuthn non disponibile in questo browser. Usa Chrome/Safari aggiornato sul telefono.';render();return;}
-    var user=firebaseUser();if(!user){state.msg='Accedi prima con la password.';render();return;}
-    state.busy=true;state.msg='Conferma con impronta, volto o PIN…';render();
-    try{
-      var label=($('v236-label')&&$('v236-label').value.trim())||'Telefono Vincenzo';
-      var timeout=Number(($('v236-timeout')&&$('v236-timeout').value)||15);
+    state.phase='Verifica biometria del telefono';state.busy=true;state.msg='';render();
+    if(!await checkSupport()){state.busy=false;state.phase='';state.msg='Impronta/volto non disponibile in questo browser. Usa Chrome aggiornato e verifica che impronta o volto siano attivi nelle impostazioni del telefono.';rememberError(state.msg);render();return;}
+    var user=firebaseUser();if(!user){state.busy=false;state.phase='';state.msg='Sessione scaduta: accedi prima con email e password, poi attiva subito impronta/volto.';rememberError(state.msg);render();return;}
+    var label=($('v236-label')&&$('v236-label').value.trim())||'Telefono Vincenzo';
+    var timeout=Number(($('v236-timeout')&&$('v236-timeout').value)||15);
+    async function createCredential(excludeExisting){
+      state.phase='Richiesta registrazione al server';state.lastRenderSig='';render();
       var opt=await api({action:'register-options',displayName:user.displayName||user.email||'Vincenzo Carnicelli'});
+      state.phase='Conferma con impronta, volto o PIN sul telefono';state.lastRenderSig='';render();
       var cred=await navigator.credentials.create({publicKey:{
         challenge:b64urlToBytes(opt.challenge),rp:opt.rp,
         user:{id:b64urlToBytes(opt.user.id),name:opt.user.name,displayName:opt.user.displayName},
         pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
         authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',requireResidentKey:false,userVerification:'required'},
         attestation:'none',timeout:60000,
-        excludeCredentials:(opt.excludeCredentials||[]).map(function(c){return{id:b64urlToBytes(c.id),type:'public-key',transports:c.transports||[]};})
+        excludeCredentials:excludeExisting?(opt.excludeCredentials||[]).map(function(c){return{id:b64urlToBytes(c.id),type:'public-key',transports:c.transports||[]};}):[]
       }});
-      if(!cred)throw new Error('Registrazione passkey annullata');
+      if(!cred){var e=new Error('Registrazione passkey annullata');e.name='NotAllowedError';throw e;}
+      return {opt:opt,cred:cred};
+    }
+    try{
+      var made;
+      try{made=await createCredential(true);}
+      catch(e){
+        /* Passkey già sul telefono ma marker locale perso/verify precedente fallita:
+           senza excludeCredentials Android può crearne una nuova collegabile. */
+        if(!e||e.name!=='InvalidStateError')throw e;
+        state.msg='Passkey già presente sul telefono ma non collegata: creo una nuova registrazione…';render();
+        made=await createCredential(false);
+      }
+      var cred=made.cred,opt=made.opt;
       var transports=[];try{transports=cred.response.getTransports?cred.response.getTransports():[];}catch(e){}
+      state.phase='Salvataggio registrazione sul server';state.lastRenderSig='';render();
       var verified=await api({action:'register-verify',challengeId:opt.challengeId,id:cred.id,label:label,transports:transports,
         clientDataJSON:bytesToB64url(cred.response.clientDataJSON),
         attestationObject:bytesToB64url(cred.response.attestationObject)});
       saveMarker({credentialId:verified.credential.id,uid:user.uid,email:user.email||'',label:label,
         deviceType:'mobile',timeoutMinutes:timeout,enabledAt:new Date().toISOString()});
-      state.initialChecked=true;touch();
-      state.msg='Fatto: impronta/volto attivo su questo dispositivo. Alla riapertura o dopo il timeout potrai sbloccare senza password, finché la sessione resta valida.';
+      state.initialChecked=true;touch();rememberError('');state.serverError='';
+      state.msg='Fatto: impronta/volto attivo su questo telefono e collegato al server. Prova “Blocca ora”.';
       await window.__v236List(true);
-    }catch(e){state.msg=friendlyError(e);}
-    state.busy=false;state.lastRenderSig='';render();
+    }catch(e){state.msg=friendlyError(e,state.phase);rememberError(state.msg);}
+    state.busy=false;state.phase='';state.lastRenderSig='';render();
   };
   window.__v236Unlock=async function(fromLogin){
     if(state.busy)return;
@@ -7090,10 +7126,10 @@ window.__ceInternals = {
         authenticatorData:bytesToB64url(assertion.response.authenticatorData),
         signature:bytesToB64url(assertion.response.signature)});
       var ls=$('login-screen');if(ls)ls.style.display='none';
-      state.msg='Sblocco riuscito con impronta/volto.';
+      state.msg='Sblocco riuscito con impronta/volto.';rememberError('');
       unlockUi();
     }catch(e){
-      var msg=friendlyError(e);setLockMsg(msg);state.msg=msg;
+      var msg=friendlyError(e,'lo sblocco');setLockMsg(msg);state.msg=msg;rememberError(msg);
       if(fromLogin&&typeof window._loginSetError==='function')window._loginSetError(msg,'warning');
     }
     state.busy=false;state.lastRenderSig='';render();
@@ -7109,9 +7145,9 @@ window.__ceInternals = {
     if(state.busy&&!silent)return;
     try{
       var m=marker(),d=await api({action:'list',currentId:m&&m.credentialId||''});
-      state.devices=d.credentials||[];
-      if(!silent)state.msg='Elenco dispositivi aggiornato.';
-    }catch(e){if(!silent)state.msg=friendlyError(e);}
+      state.devices=d.credentials||[];state.serverChecked=true;state.serverError='';
+      if(!silent)state.msg='Elenco dispositivi aggiornato dal server.';
+    }catch(e){state.serverChecked=true;state.serverError=friendlyError(e,'la verifica dei dispositivi sul server');if(!silent)state.msg=state.serverError;}
     state.lastRenderSig='';render();
   };
   window.__v236Revoke=async function(id){
@@ -8343,4 +8379,56 @@ window.__ceInternals = {
   wrap();
   var tries=0,timer=setInterval(function(){if(wrap()||++tries>=40)clearInterval(timer);badge();},1200);
   console.info('[v253] Tasse e F24: anno, scadenze, gruppi, checklist, export commercialista');
+})();
+
+/* ═══ v255: Backup/impronta mobile a tutta larghezza ═══
+   La voce mobile apriva Backup con mobApriDesktop(): su telefono restava
+   sidebar desktop e pannello passkey stretto/tagliato. In viewport mobile,
+   quando Backup è la sezione attiva, sidebar nascosta e contenuto full width.
+   Dashboard/Immobili/Clienti non toccate. */
+(function(){
+  if(window.__v255MobileBackupPatch)return;window.__v255MobileBackupPatch=true;
+  var style=document.createElement('style');style.id='v255-mobile-backup-style';
+  style.textContent=[
+    '@media(max-width:820px){',
+    ' body.v255-mobile-backup #app-sidebar,body.v255-mobile-backup .sidebar{display:none !important}',
+    ' body.v255-mobile-backup .main{margin-left:0 !important;width:100% !important;max-width:100vw !important;min-width:0 !important;overflow-x:hidden !important}',
+    ' body.v255-mobile-backup .topbar{width:100%;box-sizing:border-box;padding-left:10px !important;padding-right:10px !important;gap:8px}',
+    ' body.v255-mobile-backup .topbar-right{display:none !important}',
+    ' body.v255-mobile-backup #sec-backup{width:100% !important;max-width:100% !important;box-sizing:border-box;padding:10px 10px 92px !important;overflow-x:hidden !important}',
+    ' body.v255-mobile-backup #sec-backup .bk-griglia{grid-template-columns:1fr !important;width:100%}',
+    ' body.v255-mobile-backup #v236-passkey-panel{width:100% !important;max-width:100% !important;box-sizing:border-box;overflow-wrap:anywhere}',
+    ' body.v255-mobile-backup #v236-passkey-panel .v236-tools{display:grid !important;grid-template-columns:1fr !important;width:100%}',
+    ' body.v255-mobile-backup #v236-passkey-panel .v236-tools>*{width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box}',
+    ' body.v255-mobile-backup #v236-passkey-panel input,body.v255-mobile-backup #v236-passkey-panel select,body.v255-mobile-backup #v236-passkey-panel button{width:100% !important;min-height:44px;box-sizing:border-box;white-space:normal !important}',
+    ' body.v255-mobile-backup #v236-passkey-panel .v236-register{font-size:1rem;font-weight:800}',
+    ' body.v255-mobile-backup #v236-passkey-panel .v236-status{grid-template-columns:1fr !important}',
+    ' body.v255-mobile-backup .wa-fab{display:none !important}',
+    '}'
+  ].join('\n');
+  (document.head||document.documentElement).appendChild(style);
+  function isPhone(){return Math.min(window.innerWidth||9999,document.documentElement.clientWidth||9999)<=820;}
+  function sync(){
+    var sec=document.getElementById('sec-backup');
+    var on=!!(isPhone()&&sec&&sec.classList.contains('active'));
+    document.body.classList.toggle('v255-mobile-backup',on);
+    return on;
+  }
+  var previousOpen=window.__v237OpenBiometric;
+  window.__v237OpenBiometric=function(){
+    try{sessionStorage.setItem('v255_backup_from_mobile','1');}catch(e){}
+    if(typeof previousOpen==='function')previousOpen();
+    else if(typeof window.mobApriDesktop==='function')window.mobApriDesktop('backup');
+    var tries=0,timer=setInterval(function(){
+      sync();
+      var panel=document.getElementById('v236-passkey-panel');
+      if(panel&&sync()){clearInterval(timer);panel.scrollIntoView({block:'start'});}
+      else if(++tries>=30)clearInterval(timer);
+    },120);
+  };
+  sync();
+  window.addEventListener('resize',sync,{passive:true});
+  try{new MutationObserver(sync).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['class']});}catch(e){}
+  setInterval(sync,800);
+  console.info('[v255] Backup/impronta mobile full width, sidebar desktop nascosta');
 })();
