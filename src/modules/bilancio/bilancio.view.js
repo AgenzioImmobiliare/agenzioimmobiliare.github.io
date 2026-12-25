@@ -8667,3 +8667,51 @@ window.__ceInternals = {
   document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(watchdog,300);});
   console.info('[v256] collegamento agente robusto e watchdog sync attivi');
 })();
+
+
+/* ═══ v264: testata minimal bianca centrata (opzione 3) ═══
+   Solo testata mobile/desktop: contenuti Dashboard/Immobili/Clienti invariati. */
+(function(){
+  if(window.__v264Header) return; window.__v264Header=true;
+  var style=document.createElement('style'); style.id='v264-header-style';
+  style.textContent=[
+    '#mob-header{background:#fff!important;color:#10233f!important;border-bottom:1px solid #e5eaf2!important;box-shadow:0 6px 22px rgba(16,35,63,.07)!important;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 14px!important;text-align:center}',
+    '#mob-header::before,#mob-header::after{display:none!important}',
+    '#mob-header-top{display:block!important;margin:0!important;position:relative;min-height:34px}',
+    '.mob-hdr-brand{text-align:center!important;padding:0 8px 13px;background:linear-gradient(#f5c542,#f5c542) center bottom/54px 4px no-repeat}',
+    '#mob-agency{max-width:calc(100% - 156px);margin:0 auto;font-family:var(--font-ui),system-ui,sans-serif!important;font-size:.72rem!important;font-weight:850!important;letter-spacing:.16em!important;color:#315b8f!important;text-shadow:none!important;line-height:1.25!important}',
+    '#mob-agency-sub{font-size:1.42rem!important;font-weight:850!important;color:#10233f!important;line-height:1.15!important;margin-top:7px!important;letter-spacing:-.02em}',
+    '.mob-hdr-brand::after{content:"Frimm Capital Casa Paestum";display:block;color:#6b7a90;font-size:.82rem;font-weight:600;margin-top:3px}',
+    '.mob-hdr-actions{position:absolute!important;right:0;top:0;gap:6px!important}',
+    '#mob-build-badge{display:none!important}',
+    '#mob-header .mob-icon-btn{width:34px!important;height:34px!important;border-radius:50%!important;background:#f4f7fb!important;border:1px solid #e5eaf2!important;color:#315b8f!important;box-shadow:none!important;backdrop-filter:none!important}',
+    '#mob-header .mob-icon-btn-gold{background:#fff7d6!important;border-color:#f1d77a!important;color:#9a6b00!important}',
+    '#mob-sync-badge{margin:13px 0 0!important;padding:8px 11px!important;background:#f4f7fb!important;border:1px solid #e5eaf2!important;color:#315b8f!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:999px!important;font-size:.72rem!important}',
+    '#mob-search-wrap{margin-top:9px}',
+    '#mob-search{background:#f4f7fb!important;border:1px solid #e5eaf2!important;color:#10233f!important;border-radius:14px!important;padding:12px 12px 12px 40px!important;backdrop-filter:none!important;font-size:16px!important}',
+    '#mob-search:focus{background:#fff!important;border-color:#b9c9de!important;box-shadow:0 0 0 3px rgba(49,91,143,.09)!important}',
+    '#mob-search::placeholder{color:#7a8799!important}',
+    '#mob-search-wrap svg{color:#7a8799!important;left:14px!important}',
+    '.sb-logo{background:#fff!important;text-align:center!important;padding:20px 16px 16px!important;border-bottom:1px solid #e5eaf2!important}',
+    '.sb-logo::before{content:"LE CASE DALLA A ALLO Z";display:block;font-size:.66rem;font-weight:850;letter-spacing:.16em;color:#315b8f;margin-bottom:8px}',
+    '#brand-logo-img{margin:0 auto 10px!important}',
+    '#brand-logo-agency{display:none!important}',
+    '#brand-logo-agent{display:block!important;justify-content:center!important;font-size:1.05rem!important;font-weight:850!important;color:#10233f!important;margin:0!important}',
+    '.sb-logo small::before{display:none!important}',
+    '.sb-logo::after{content:"Frimm Capital Casa Paestum";display:block;color:#6b7a90;font-size:.76rem;font-weight:600;margin-top:3px;padding-bottom:11px;background:linear-gradient(#f5c542,#f5c542) center bottom/54px 4px no-repeat}',
+    '#app-version-badge{margin-top:10px!important;background:#f4f7fb!important;color:#315b8f!important;border:1px solid #e5eaf2}',
+    '@media(max-width:380px){.mob-hdr-brand{padding-left:4px;padding-right:4px}#mob-agency{font-size:.64rem!important}#mob-agency-sub{font-size:1.22rem!important}.mob-hdr-brand::after{font-size:.76rem}}'
+  ].join('\n');
+  (document.head||document.documentElement).appendChild(style);
+  function apply(){
+    var a=document.getElementById('mob-agency'), sub=document.getElementById('mob-agency-sub');
+    if(a&&a.textContent!=='LE CASE DALLA A ALLO Z')a.textContent='LE CASE DALLA A ALLO Z';
+    if(sub&&sub.textContent!=='Vincenzo Carnicelli')sub.textContent='Vincenzo Carnicelli';
+    var search=document.getElementById('mob-search');
+    if(search&&search.placeholder.indexOf('Cerca clienti')!==0)search.placeholder='Cerca clienti, immobili…';
+  }
+  apply();
+  try{new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true,characterData:true});}catch(e){}
+  setInterval(apply,1200);
+  console.info('[v264] testata minimal bianca centrata attiva');
+})();
