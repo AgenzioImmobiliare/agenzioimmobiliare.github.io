@@ -8736,3 +8736,49 @@ window.__ceInternals = {
   setInterval(apply,1200);
   console.info('[v265] testata bianca con logo Frimm attiva');
 })();
+
+/* ═══ v266: login sempre sopra testata/logo e input inseribili ═══
+   Urgente 25/12: dopo v265 Vincenzo non riusciva a inserire accesso.
+   La testata resta visiva; quando login è aperto non intercetta tocchi.
+   Overlay biometrico resta sopra login, fallback password lo nasconde. */
+(function(){
+  if(window.__v266LoginFix) return; window.__v266LoginFix=true;
+  var style=document.createElement('style'); style.id='v266-login-fix-style';
+  style.textContent=[
+    'html body #login-screen{position:fixed!important;inset:0!important;z-index:200000!important;pointer-events:auto!important;touch-action:manipulation!important}',
+    'html body #login-screen input,html body #login-screen button,html body #login-screen a{pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}',
+    'html body #login-screen #login-user,html body #login-screen #login-pwd{position:relative!important;z-index:3!important;font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;caret-color:#10233f!important}',
+    'html body.v266-login-open #mob-header,html body.v266-login-open #app-sidebar,html body.v266-login-open #v265-frimm-logo{pointer-events:none!important}',
+    'html body #v236-lock{z-index:200001!important;pointer-events:auto!important}',
+    'html body #v236-lock button{pointer-events:auto!important;touch-action:manipulation!important}'
+  ].join('\n');
+  (document.head||document.documentElement).appendChild(style);
+  function visible(el){return !!el&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';}
+  function sync(){
+    var login=document.getElementById('login-screen'), lock=document.getElementById('v236-lock');
+    var lockOpen=visible(lock), loginOpen=!!login&&getComputedStyle(login).display!=='none';
+    document.body.classList.toggle('v266-login-open',loginOpen&&!lockOpen);
+    if(login){
+      if(document.body&&login.parentNode===document.body&&document.body.lastElementChild!==login&&!lockOpen)document.body.appendChild(login);
+      login.style.setProperty('z-index','200000','important');
+      login.style.setProperty('pointer-events',lockOpen?'none':'auto','important');
+      if(!lockOpen&&loginOpen)login.style.setProperty('visibility','visible','important');
+    }
+    ['login-user','login-pwd'].forEach(function(id){
+      var input=document.getElementById(id); if(!input)return;
+      input.disabled=false; input.readOnly=false;
+      input.removeAttribute('disabled'); input.removeAttribute('readonly');
+      input.style.setProperty('pointer-events','auto','important');
+      input.style.setProperty('position','relative','important');
+      input.style.setProperty('z-index','3','important');
+    });
+  }
+  document.addEventListener('pointerdown',function(e){
+    var input=e.target&&e.target.closest&&e.target.closest('#login-user,#login-pwd');
+    if(input){sync();setTimeout(function(){try{input.focus({preventScroll:true});}catch(err){input.focus();}},0);}
+  },true);
+  sync();
+  try{new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+  setInterval(sync,500);
+  console.info('[v266] login sopra testata/logo, input email/password attivi');
+})();
