@@ -3,7 +3,7 @@
    IMPORTANTE: quando esce un aggiornamento, bumpa CACHE='lecase-vN'
    per invalidare la cache HTML/JS e forzare il telefono a scaricare il nuovo codice. */
 
-var CACHE = 'lecase-v262';            /* Report valutazione accorpato e in stile portale + pulsanti di caricamento file negli Allegati (23/11/2026) */
+var CACHE = 'lecase-v263';            /* Report valutazione accorpato e in stile portale + pulsanti di caricamento file negli Allegati (23/11/2026) */
 var FOTO_CACHE = 'lecase-foto-v1';
 
 self.addEventListener('install', function (e) { self.skipWaiting(); });
@@ -78,7 +78,7 @@ self.addEventListener('fetch', function (e) {
      con fallback alla cache — così un modulo aggiornato arriva subito. */
   var req = e.request;
   if(url.pathname.indexOf('/src/modules/') >= 0){
-    var fresh = new URL(url.href); fresh.searchParams.set('v','20261225-260');
+    var fresh = new URL(url.href); fresh.searchParams.set('v','20261225-263');
     req = new Request(fresh.href, {cache:'no-store'});
   }
   e.respondWith(

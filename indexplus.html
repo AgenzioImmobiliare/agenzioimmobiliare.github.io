@@ -5530,7 +5530,7 @@ hubTema();
     </div>
     <div>
       <div class="logo-text" id="hdr-agency">Le case dalla A allo Z.io</div>
-      <div class="logo-sub">IndexPlus · Marketing Hub <span style="background:#1A7A4A;color:#fff;padding:1px 7px;border-radius:10px;font-size:.62rem;font-weight:800;margin-left:6px;letter-spacing:.5px">v262 Marketing</span></div>
+      <div class="logo-sub">IndexPlus · Marketing Hub <span style="background:#1A7A4A;color:#fff;padding:1px 7px;border-radius:10px;font-size:.62rem;font-weight:800;margin-left:6px;letter-spacing:.5px">v263 Marketing</span></div>
     </div>
   </div>
   <div class="hub-destra" style="display:flex;gap:10px;align-items:center">
@@ -46672,7 +46672,7 @@ async function _vaiCostruisciRecordProgetto(nome){
        per il montaggio), così non rigenero nulla apposta qui. I progetti salvati
        prima di questa modifica restano senza — mostrano l'icona segnaposto. */
     thumb: (_vaiClips[0] && _vaiClips[0].thumb) || null,
-    immId: _vaiImm ? (D.immobili||[]).indexOf(_vaiImm) : -1,
+    immId: _vaiImm ? (D.immobili||[]).indexOf(_vaiImm) : -1, immUuid: _vaiImm ? (_vaiImm.uuid || (_vaiImm.ref ? 'r:'+_vaiImm.ref : '')) : '',
     immFirma: _vaiImm ? _vaiImmFirma(_vaiImm) : null,
     /* DATI CASA SCRITTI A MANO — aggiunti al salvataggio (agosto 2026).
        Non venivano conservati da nessuna parte: vivevano solo nei campi della pagina, e alla
@@ -46844,6 +46844,7 @@ async function vaiCaricaProgetto(id){
       const trovato=(D.immobili||[]).find(im=> _vaiImmFirma(im)===rec.immFirma);
       if(trovato) _vaiImm=trovato;
     }
+    if(!_vaiImm && rec.immUuid){ _vaiImm=(D.immobili||[]).find(im=>(im.uuid||(im.ref?'r:'+im.ref:''))===rec.immUuid)||null; }
     if(!_vaiImm && rec.immId>=0 && (D.immobili||[])[rec.immId]){ _vaiImm=D.immobili[rec.immId]; }
     // ricreo le clip dai Blob salvati, con le loro scritte
     (rec.clips||[]).forEach(c=>{
@@ -60970,6 +60971,7 @@ function _vaiInserisciEmozioniComeReazioni(clip, reazioni){
   try{ aggiungiBottone(); }catch(e){ console.warn('[Carosello] pulsante KO', e); }
 })();
 </script>
+<script src="src/modules/marketing/marketing.v263.js?v=20261225-263"></script>
 <script src="desktop-export.js"></script>
 </body>
 </html>
