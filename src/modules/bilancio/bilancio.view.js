@@ -7886,12 +7886,80 @@ window.__ceInternals = {
         score:Number(o.score)||0, due:/^\d{4}-\d{2}-\d{2}$/.test(String(o.due||''))?o.due:''};
     });
   }
+  /* v254: agenda di oggi per widget. Solo ora/tipo/nome/zona/stato:
+     niente telefoni, note, indirizzi con civico o descrizioni private. */
+  function agendaOggi(){
+    var D=window.D||{}, now=new Date();
+    var oggi=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    function arr(k){return Array.isArray(D[k])?D[k]:[];}
+    function d10(x){var v=String(x||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';}
+    function ora(x){var m=String(x||'').match(/(\d{1,2})[:.](\d{2})/);return m?String(Math.min(23,+m[1])).padStart(2,'0')+':'+m[2]:'';}
+    function clean(x,n){return String(x||'').replace(/\s+/g,' ').trim().slice(0,n||90);}
+    function immDi(ref,uuid){
+      var list=arr('immobili');
+      if(uuid){var f=list.find(function(im){return im&&String(im.uuid||im.id||'')===String(uuid);});if(f)return f;}
+      var i=parseInt(ref);return isNaN(i)?null:(list[i]||null);
+    }
+    function cliDi(ref,uuid){
+      var list=arr('clienti');
+      if(uuid){var f=list.find(function(c){return c&&String(c.uuid||c.id||'')===String(uuid);});if(f)return f;}
+      var i=parseInt(ref);return isNaN(i)?null:(list[i]||null);
+    }
+    function zona(im){return im?clean([im.zona,im.comune].filter(Boolean).join(' · '),70):'';}
+    function stato(o){
+      var raw=clean(o.stato||o.esito||o.status||'',40), low=raw.toLowerCase();
+      if(o.annullata||o.annullato||low.indexOf('annull')>=0||low.indexOf('saltat')>=0)return 'Annullata';
+      if(o.completata||o.completato||o.fatta||o.fatto||low.indexOf('complet')>=0||low.indexOf('fatta')>=0||low.indexOf('fatto')>=0)return 'Fatta';
+      if(raw)return raw;
+      return 'In programma';
+    }
+    function copre(e){
+      try{if(typeof window._evCopreGiorno==='function')return !!window._evCopreGiorno(e,oggi);}catch(err){}
+      try{
+        if(e.ripeti&&e.ripeti.f&&typeof window._evOccorrenze==='function')
+          return window._evOccorrenze(e,oggi,oggi,5).indexOf(oggi)>=0;
+      }catch(err){}
+      var ini=d10(e.data||e.dataInizio||e.inizio), fin=d10(e.dataFine||e.fine||e.data);
+      return !!ini&&ini<=oggi&&(!fin||fin>=oggi);
+    }
+    var out=[], seen={};
+    function add(o){
+      var key=[o.time,o.type,o.title.toLowerCase(),o.place.toLowerCase()].join('|');
+      if(!o.title||seen[key])return; seen[key]=1; out.push(o);
+    }
+    arr('visite').forEach(function(v){
+      if(!v||d10(v.data)!==oggi)return;
+      var im=immDi(v.immRef,v.immUuid||v.immobileUuid), cl=cliDi(v.cliRef,v.cliUuid||v.clienteUuid);
+      add({time:ora(v.ora),type:'Visita',title:clean(v.cliente||(cl&&cl.nome)||'Visita',90),
+        place:zona(im)||clean(v.zona||v.comune||'',70),status:stato(v)});
+    });
+    arr('eventi').forEach(function(e){
+      if(!e||!copre(e))return;
+      var tipo=clean(e.tipo||'Appuntamento',24);
+      var low=tipo.toLowerCase();
+      if(low==='compleanno')return;
+      var title=clean(e.titolo||e.descrizione||e.cliente||'Appuntamento',90)
+        .replace(/^\s*\[.*?(?:visita|appuntamento).*?\]\s*/i,'');
+      var im=immDi(Array.isArray(e.immRefs)?e.immRefs[0]:e.immRef,e.immUuid||e.immobileUuid);
+      var place=zona(im)||clean(e.zona||e.comune||'',70);
+      /* Una visita già in D.visite non deve comparire anche come evento. */
+      var dup=out.some(function(o){return o.type==='Visita'&&o.time===ora(e.ora)&&
+        (title.toLowerCase().indexOf(o.title.toLowerCase())>=0||o.title.toLowerCase().indexOf(title.toLowerCase())>=0);});
+      if(dup)return;
+      add({time:ora(e.ora),type:tipo.charAt(0).toUpperCase()+tipo.slice(1),title:title,
+        place:place,status:stato(e)});
+    });
+    out.sort(function(a,b){return (a.time||'99:99').localeCompare(b.time||'99:99')||a.title.localeCompare(b.title);});
+    return out.slice(0,10);
+  }
+  window.__v254WidgetAgenda=agendaOggi;
   async function push(silent){
     var d=new Date();
     var label=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-    var r=await api('snapshot-push',{date:label,tasks:tasks()});
+    var agenda=agendaOggi();
+    var r=await api('snapshot-push',{date:label,agenda:agenda,tasks:tasks()});
     try{localStorage.setItem('v242_widget_enabled','1');localStorage.setItem('v242_widget_last',String(Date.now()));}catch(e){}
-    if(!silent) toast('Widget aggiornato: '+r.tasks+' attività');
+    if(!silent) toast('Widget aggiornato: '+(r.agenda||agenda.length)+' appuntamenti/visite, '+r.tasks+' attività');
     return r;
   }
   window.__v242WidgetCreate=async function(){
@@ -7921,10 +7989,10 @@ window.__ceInternals = {
   function html(){
     var st=state.status;
     var stato=st?(st.active?'Token attivo'+(st.createdAt?' dal '+new Date(st.createdAt).toLocaleDateString('it-IT'):''):'Nessun token attivo')
-      +(st.snapshotAt?' · ultimo invio '+new Date(st.snapshotAt).toLocaleString('it-IT')+' ('+st.tasks+' attività)':' · nessuno snapshot inviato'):'Stato non letto (accedi e ricarica)';
+      +(st.snapshotAt?' · ultimo invio '+new Date(st.snapshotAt).toLocaleString('it-IT')+' ('+(st.agenda||0)+' oggi, '+st.tasks+' attività)':' · nessuno snapshot inviato'):'Stato non letto (accedi e ricarica)';
     return '<h3>Widget Android · Cose da fare</h3>'
-      +'<div class="sub">Widget sulla schermata del telefono con le prime attività della Centrale Opportunità. '
-      +'Genera il token, incollalo nell’app “Cose da fare” e aggiungi il widget alla home. Senza telefoni nello snapshot.</div>'
+      +'<div class="sub">Widget sulla schermata del telefono con appuntamenti/visite di oggi e prime attività della Centrale Opportunità. '
+      +'Genera il token, incollalo nell’app “Cose da fare” e aggiungi il widget alla home. Senza telefoni o note private nello snapshot.</div>'
       +'<div class="sub"><b>'+esc(stato)+'</b></div>'
       +(state.token?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><input readonly value="'+esc(state.token)+'" style="flex:1;min-width:200px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)">'
         +'<button class="btn btn-primary btn-sm" onclick="__v242WidgetCopy()">Copia token</button></div>':'')
@@ -7958,7 +8026,7 @@ window.__ceInternals = {
     try{ if(localStorage.getItem('v242_widget_enabled')==='1'&&user()) push(true).catch(function(){}); }catch(e){}
   },30*60000);
   var tries=0,timer=setInterval(function(){render();if(++tries>=40)clearInterval(timer);},1500);
-  console.info('[v242] Widget Android: pannello token/snapshot in Backup');
+  console.info('[v254] Widget Android: agenda oggi + attività Centrale in Backup');
 })();
 
 /* ═══ v252: Statistiche Generali, incarichi in scadenza entro 30 giorni.

@@ -711,7 +711,7 @@ async function handleWebAuthn(request,env,body){
 
 /* ══════════════════════════════════════════════════════════════════
    v242 WIDGET ANDROID "COSE DA FARE"
-   - Snapshot attività (top Centrale Opportunità, senza telefoni)
+   - Snapshot agenda oggi + attività Centrale (senza telefoni/note)
      pubblicato dal gestionale autenticato Firebase.
    - Il widget legge con token personale generato/revocabile dal
      gestionale; nel server resta solo hash SHA-256 del token.
@@ -755,6 +755,7 @@ async function handleWidget(request,env,body){
     return otpJson(request,{ok:true,active:!!(prev&&prev.tokenHash),
       createdAt:prev?prev.createdAt||null:null,
       snapshotAt:snap?snap.updatedAt||null:null,
+      agenda:snap&&Array.isArray(snap.agenda)?snap.agenda.length:0,
       tasks:snap&&Array.isArray(snap.tasks)?snap.tasks.length:0});
   }
   if(action==='snapshot-push'){
@@ -764,9 +765,17 @@ async function handleWidget(request,env,body){
       type:cleanText(t&&t.type,24), score:Math.max(0,Math.min(100,Math.round(Number(t&&t.score)||0))),
       due:/^\d{4}-\d{2}-\d{2}$/.test(String(t&&t.due||''))?String(t.due):''
     })).filter(t=>t.title);
-    const snap={date:cleanText(body.date,40),updatedAt:new Date().toISOString(),tasks};
+    const rawAgenda=Array.isArray(body.agenda)?body.agenda.slice(0,10):[];
+    const agenda=rawAgenda.map(a=>({
+      time:/^([01]\d|2[0-3]):[0-5]\d$/.test(String(a&&a.time||''))?String(a.time):'',
+      type:cleanText(a&&a.type,24)||'Appuntamento',
+      title:cleanText(a&&a.title,90), place:cleanText(a&&a.place,70),
+      status:cleanText(a&&a.status,40)||'In programma'
+    })).filter(a=>a.title)
+      .sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.title.localeCompare(b.title));
+    const snap={date:cleanText(body.date,40),updatedAt:new Date().toISOString(),agenda,tasks};
     await wgPut(env,'wg-snap:'+user.sub,snap);
-    return otpJson(request,{ok:true,tasks:tasks.length,updatedAt:snap.updatedAt});
+    return otpJson(request,{ok:true,agenda:agenda.length,tasks:tasks.length,updatedAt:snap.updatedAt});
   }
   return otpJson(request,{ok:false,error:'Azione widget non riconosciuta'},400);
 }
