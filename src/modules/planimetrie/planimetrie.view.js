@@ -45,6 +45,11 @@ var _pln = { pages: [], activeIdx: -1, mode: null, calibPts: [], tracePts: [], z
    (valori di prassi estimativa; l'utente può cambiare il tipo per stanza). */
 var _PLN_COEFF = { interno: 1, balcone: 0.30, terrazzo: 0.35, giardino: 0.15, box: 0.50, cantina: 0.25, sottotetto: 0.50 };
 var _PLN_TIPI = ['interno','balcone','terrazzo','giardino','box','cantina','sottotetto'];
+function pln_coeffRoom(r){ var c=Number(r&&r.coeff); if(isFinite(c)&&c>=0&&c<=2) return c; c=_PLN_COEFF[(r&&r.tipo)||'interno']; return c===undefined?1:c; }
+function pln_polygonMetrics(pts,ppm){ var a=0,per=0; for(var i=0;i<pts.length;i++){var p=pts[i],q=pts[(i+1)%pts.length]; a+=p.x*q.y-q.x*p.y; per+=Math.hypot(q.x-p.x,q.y-p.y);} return {area_m2:Math.abs(a/2)/(ppm*ppm),perimetro_m:per/ppm}; }
+function pln_segIntersect(a,b,c,d){ function o(p,q,r){return (q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);} var o1=o(a,b,c),o2=o(a,b,d),o3=o(c,d,a),o4=o(c,d,b); return ((o1>0)!==(o2>0))&&((o3>0)!==(o4>0)); }
+function pln_polygonValid(pts){ if(!pts||pts.length<3)return false; for(var i=0;i<pts.length;i++){var a=pts[i],b=pts[(i+1)%pts.length]; if(Math.hypot(b.x-a.x,b.y-a.y)<1)return false; for(var j=i+1;j<pts.length;j++){ if(Math.abs(i-j)<=1||(i===0&&j===pts.length-1))continue; if(pln_segIntersect(a,b,pts[j],pts[(j+1)%pts.length]))return false; }} return true; }
+function pln_applyCalib(page,calib){ page.calib=calib; (page.rooms||[]).forEach(function(r){ if(r.points&&r.points.length>=3){var m=pln_polygonMetrics(r.points,calib.pxPerMeter); r.area_m2=m.area_m2;r.perimetro_m=m.perimetro_m;} }); }
 var _pdfJsLoadPromise = null;
 
 function openPlanimetriaTool(presetImmIdx){
@@ -142,7 +147,7 @@ function pln_apriProgettoSalvato(progetto, intestazione){
           nome: r.nome || 'Ambiente',
           tipo: r.tipo || 'interno',
           area_m2: Number(r.mq)||0,
-          perimetro_m: Number(r.perimetro)||0,
+          perimetro_m: Number(r.perimetro)||0, coeff:(r.coeff===undefined?undefined:Number(r.coeff)),
           points: [] /* non ricostruibili */
         };
       })
@@ -188,7 +193,7 @@ function pln_salvaModificheProgetto(){
   });
   /* Ricalcola totale commerciale ponderato */
   var comm=0;
-  orig.dettaglio.forEach(function(d){ (d.stanze||[]).forEach(function(s){ var c=_PLN_COEFF[s.tipo||'interno']; if(c===undefined)c=1; comm+=(Number(s.mq)||0)*c; }); });
+  orig.dettaglio.forEach(function(d){ (d.stanze||[]).forEach(function(s){ comm+=(Number(s.mq)||0)*pln_coeffRoom(s); }); });
   orig.commerciale=Math.round(comm*100)/100;
   if(typeof saveD==='function') saveD();
   showToast('Modifiche salvate: '+orig.commerciale.toFixed(1)+' m² commerciali','','#15803D');
@@ -236,27 +241,25 @@ function pln_loadPdf(file){
   var reader = new FileReader();
   reader.onload = function(e){
     var typedarray = new Uint8Array(e.target.result);
-    window.pdfjsLib.getDocument({data: typedarray}).promise.then(function(pdf){
-      return pdf.getPage(1);
-    }).then(function(page){
-      var baseViewport = page.getViewport({scale:1});
-      var targetW = 1400;
-      var scale = targetW / baseViewport.width;
-      var viewport = page.getViewport({scale: scale});
-      var off = document.createElement('canvas');
-      off.width = Math.round(viewport.width); off.height = Math.round(viewport.height);
-      var ctx = off.getContext('2d');
-      page.render({canvasContext: ctx, viewport: viewport}).promise.then(function(){
-        pln_addPage(file.name.replace(/\.[^.]+$/,''), off, off.width, off.height);
-      });
+    window.pdfjsLib.getDocument({data: typedarray}).promise.then(async function(pdf){
+      for(var pn=1; pn<=pdf.numPages; pn++){
+        var page=await pdf.getPage(pn);
+        var baseViewport=page.getViewport({scale:1});
+        var targetW=2000, scale=targetW/baseViewport.width;
+        var viewport=page.getViewport({scale:scale});
+        var off=document.createElement('canvas');
+        off.width=Math.round(viewport.width); off.height=Math.round(viewport.height);
+        await page.render({canvasContext:off.getContext('2d'),viewport:viewport}).promise;
+        pln_addPage(file.name.replace(/\.[^.]+$/,'')+(pdf.numPages>1?' · pag. '+pn:''),off,off.width,off.height,{pdfPageWidthPt:baseViewport.width,pdfPageHeightPt:baseViewport.height,pdfRotation:page.rotate||0,renderPxPerPt:scale});
+      }
     }).catch(function(err){
       showToast('Impossibile leggere il PDF: '+(err&&err.message||''),'','#DC2626');
     });
   };
   reader.readAsArrayBuffer(file);
 }
-function pln_addPage(name, source, naturalW, naturalH){
-  _pln.pages.push({ name: name||('Piano '+(_pln.pages.length+1)), source: source, naturalW: naturalW, naturalH: naturalH, calib: null, rooms: [] });
+function pln_addPage(name, source, naturalW, naturalH, meta){
+  _pln.pages.push(Object.assign({ name: name||('Piano '+(_pln.pages.length+1)), source: source, naturalW: naturalW, naturalH: naturalH, calib: null, rooms: [] },meta||{}));
   _pln.activeIdx = _pln.pages.length - 1;
   document.getElementById('pln-empty-state').style.display = 'none';
   document.getElementById('pln-workspace').style.display = '';
@@ -504,28 +507,29 @@ function pln_zoomFit(){
   pln_setupCanvas(); pln_redraw();
 }
 function pln_quickCalibrate(){
-  var page = _pln.pages[_pln.activeIdx]; if(!page) return;
-  var scala = prompt('Scala del disegno (es. 200 per una planimetria catastale 1:200):','200');
-  var sc = parseFloat((scala||'').replace(',','.'));
-  if(!sc || sc<=0){ showToast('Calibrazione annullata: scala non valida','','#DC2626'); return; }
-  var dpiIn = prompt('Risoluzione con cui è stata caricata la pagina, in DPI.\nLascia 150 se non sai (valore tipico di scansione/PDF).','150');
-  var dpi = parseFloat((dpiIn||'').replace(',','.'));
-  if(!dpi || dpi<=0){ showToast('Calibrazione annullata: DPI non valido','','#DC2626'); return; }
-  /* A scala 1:sc, 1 metro reale = (1/sc) metri sul foglio = (100/sc) cm carta.
-     A 'dpi' punti/pollice: 1 pollice = 2.54 cm → px per cm carta = dpi/2.54.
-     px per metro reale (nel PNG a risoluzione naturale) = (100/sc) * (dpi/2.54). */
-  var pxPerMeterNatural = (100/sc) * (dpi/2.54);
-  /* Il PDF è stato rasterizzato a targetW=1400 px di larghezza: riscaliamo il
-     rapporto dalla risoluzione DPI teorica a quella effettiva del bitmap. */
-  var a4wIn = 210/25.4; // larghezza A4 in pollici
-  var expectedNaturalW = a4wIn * dpi;
-  var factor = page.naturalW / expectedNaturalW;
-  var pxPerMeter = pxPerMeterNatural * factor;
-  page.calib = { p1:null, p2:null, realMeters:null, pxPerMeter: pxPerMeter, quick:true };
+  var page=_pln.pages[_pln.activeIdx]; if(!page)return;
+  var scala=prompt('Scala del disegno (es. 200 per una planimetria catastale 1:200):','200');
+  var sc=parseFloat((scala||'').replace(',','.'));
+  if(!sc||sc<=0){showToast('Calibrazione annullata: scala non valida','','#DC2626');return;}
+  var pxPerMeter,metodo,erroreAreaPct;
+  if(page.renderPxPerPt){
+    /* PDF: 1 m reale = 1000/sc mm sul foglio = (1000/sc)/25.4*72 punti PDF. */
+    pxPerMeter=page.renderPxPerPt*(1000/sc)*(72/25.4);
+    metodo='scala PDF 1:'+sc+' · pagina '+Math.round(page.pdfPageWidthPt/72*25.4)+'×'+Math.round(page.pdfPageHeightPt/72*25.4)+' mm'+(page.pdfRotation?' · rot. '+page.pdfRotation+'°':'');
+    erroreAreaPct=1;
+  }else{
+    var defW=page.naturalW>=page.naturalH?297:210;
+    var wIn=prompt('Larghezza reale del foglio intero in mm (A4 verticale 210, A4 orizzontale 297, A3 verticale 297).\nSe immagine ritagliata/screenshot usa invece Calibra scala su misura nota.',String(defW));
+    var paperMm=parseFloat((wIn||'').replace(',','.'));
+    if(!paperMm||paperMm<=0){showToast('Calibrazione annullata: larghezza foglio non valida','','#DC2626');return;}
+    pxPerMeter=(page.naturalW/paperMm)*(1000/sc);
+    metodo='scala 1:'+sc+' · foglio '+paperMm+' mm'; erroreAreaPct=3;
+  }
+  pln_applyCalib(page,{p1:null,p2:null,realMeters:null,pxPerMeter:pxPerMeter,quick:true,scala:sc,metodo:metodo,erroreAreaPct:erroreAreaPct});
   var st=document.getElementById('pln-calib-status');
-  if(st){ st.textContent = 'Calibrato (scala 1:'+sc+'): 1m ≈ '+pxPerMeter.toFixed(1)+'px'; st.style.color='#15803D'; }
-  showToast('Scala impostata da 1:'+sc+'. Verifica tracciando un muro di misura nota.','','#15803D');
-  pln_updateModeHint();
+  if(st){st.textContent='Calibrato '+metodo+': 1m ≈ '+pxPerMeter.toFixed(1)+'px · area ±'+erroreAreaPct+'%';st.style.color='#15803D';}
+  showToast('Scala impostata. Controlla una misura nota: se non torna, usa Calibra scala sui segni 10 m.','','#15803D');
+  pln_redraw();pln_renderRoomList();pln_updateTotals();pln_updateModeHint();
 }
 function pln_redraw(){
   var page = _pln.pages[_pln.activeIdx];
@@ -612,18 +616,15 @@ function pln_getPoint(evt){
    orizzontale o verticale (entro una tolleranza), lo raddrizza a 90°.
    Attivo solo se _pln.snap90 è true e c'è almeno un punto già messo. */
 function pln_snapPoint(pt){
-  if(!_pln.snap90 || !_pln.tracePts || !_pln.tracePts.length) return pt;
-  var last=_pln.tracePts[_pln.tracePts.length-1];
-  var dx=pt.x-last.x, dy=pt.y-last.y;
-  var adx=Math.abs(dx), ady=Math.abs(dy);
-  /* tolleranza: se l'angolo rispetto all'asse è entro ~12°, aggancia */
-  var tol=Math.tan(12*Math.PI/180);
-  if(adx>ady){
-    /* quasi orizzontale */
-    if(ady <= adx*tol) return { x: pt.x, y: last.y };
-  } else {
-    /* quasi verticale */
-    if(adx <= ady*tol) return { x: last.x, y: pt.y };
+  if(!_pln.snap90||!_pln.tracePts||!_pln.tracePts.length)return pt;
+  var last=_pln.tracePts[_pln.tracePts.length-1],dx=pt.x-last.x,dy=pt.y-last.y,len=Math.hypot(dx,dy);
+  if(!len)return pt;
+  var base=0;
+  if(_pln.tracePts.length>=2){var a=_pln.tracePts[0],b=_pln.tracePts[1];base=Math.atan2(b.y-a.y,b.x-a.x);}
+  var ang=Math.atan2(dy,dx),step=Math.PI/2,k=Math.round((ang-base)/step),target=base+k*step;
+  if(Math.abs(((ang-target+Math.PI*3)%(Math.PI*2))-Math.PI)<=12*Math.PI/180){
+    var proj=dx*Math.cos(target)+dy*Math.sin(target);
+    return {x:last.x+Math.cos(target)*proj,y:last.y+Math.sin(target)*proj};
   }
   return pt;
 }
@@ -676,12 +677,14 @@ function pln_canvasClick(evt){
       var metriReali = prompt('Distanza reale in metri tra i due punti selezionati (es. 10 per la barra scala "10 metri"):','10');
       var mr = parseFloat((metriReali||'').replace(',','.'));
       if(!mr || mr<=0){ showToast('Calibrazione annullata: valore non valido','','#DC2626'); _pln.calibPts=[]; _pln.mode=null; pln_redraw(); pln_updateModeHint(); return; }
-      page.calib = { p1:_pln.calibPts[0], p2:_pln.calibPts[1], realMeters: mr, pxPerMeter: d/mr };
+      if(d<40){ showToast('Tratto troppo corto: usa un riferimento più lungo (ideale segni 10 m)','','#DC2626'); _pln.calibPts=[];_pln.mode=null;pln_redraw();pln_updateModeHint();return; }
+      var errArea=Math.min(20,2*(2.83/d)*100+0.5);
+      pln_applyCalib(page,{p1:_pln.calibPts[0],p2:_pln.calibPts[1],realMeters:mr,pxPerMeter:d/mr,metodo:'misura nota '+mr+' m · '+Math.round(d)+' px',erroreAreaPct:Math.round(errArea*10)/10});
       _pln.calibPts=[]; _pln.mode=null;
       var st=document.getElementById('pln-calib-status');
-      st.textContent = 'Calibrato: 1m ≈ '+page.calib.pxPerMeter.toFixed(1)+'px'; st.style.color='#15803D';
+      st.textContent='Calibrato: 1m ≈ '+page.calib.pxPerMeter.toFixed(1)+'px · area ±'+page.calib.erroreAreaPct+'%'; st.style.color='#15803D';
       pln_updateModeHint();
-      showToast('Scala calibrata correttamente','','#15803D');
+      showToast('Scala calibrata: errore area stimato ±'+page.calib.erroreAreaPct+'%','','#15803D'); pln_renderRoomList();pln_updateTotals();
     }
     pln_redraw();
     return;
@@ -708,7 +711,8 @@ function pln_undoPoint(){
 function pln_closeRoom(){
   var page = _pln.pages[_pln.activeIdx]; if(!page) return;
   if(_pln.mode!=='trace' || _pln.tracePts.length < 3){ showToast('Servono almeno 3 punti per chiudere una stanza','','#D97706'); return; }
-  var pts = _pln.tracePts;
+  var pts=_pln.tracePts;
+  if(!pln_polygonValid(pts)){showToast('Poligono non valido: lati incrociati o punti duplicati. Correggi i vertici.','','#DC2626');return;}
   var areaPx=0, perimPx=0;
   for(var i=0;i<pts.length;i++){
     var a=pts[i], b=pts[(i+1)%pts.length];
@@ -805,6 +809,7 @@ function pln_renameRoom(pageIdx, roomIdx, val){
     pln_redraw();
   }
 }
+function pln_setRoomCoeff(pageIdx,roomIdx,val){var r=_pln.pages[pageIdx]&&_pln.pages[pageIdx].rooms[roomIdx];if(!r)return;var c=parseFloat(String(val).replace(',','.'));if(isFinite(c)&&c>=0&&c<=200)r.coeff=c/100;else delete r.coeff;pln_renderRoomList();pln_updateTotals();}
 function pln_setRoomType(pageIdx, roomIdx, val){
   if(_pln.pages[pageIdx] && _pln.pages[pageIdx].rooms[roomIdx]){
     _pln.pages[pageIdx].rooms[roomIdx].tipo = val;
@@ -821,7 +826,7 @@ function pln_renderRoomList(){
     }).join('');
     return '<tr>'
       + '<td><input class="pln-room-name" value="'+escH(r.nome)+'" onchange="pln_renameRoom('+_pln.activeIdx+','+i+',this.value)"></td>'
-      + '<td><select class="fselect" style="padding:3px 6px;font-size:0.78rem;" onchange="pln_setRoomType('+_pln.activeIdx+','+i+',this.value)">'+tipoOpts+'</select></td>'
+      + '<td><select class="fselect" style="padding:3px 6px;font-size:0.78rem;" onchange="pln_setRoomType('+_pln.activeIdx+','+i+',this.value)">'+tipoOpts+'</select><div style="font-size:0.68rem;color:var(--text3);margin-top:2px;">Coeff. <input type="number" min="0" max="200" step="5" value="'+Math.round(pln_coeffRoom(r)*100)+'" style="width:48px;padding:1px 3px;" onchange="pln_setRoomCoeff('+_pln.activeIdx+','+i+',this.value)">%</div></td>'
       + '<td>'+r.area_m2.toFixed(2)+' m²</td>'
       + '<td>'+r.perimetro_m.toFixed(2)+' m</td>'
       + '<td><button class="icon-btn" onclick="pln_duplicaRoom('+_pln.activeIdx+','+i+')" title="Duplica stanza" style="margin-right:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>'
@@ -835,7 +840,7 @@ function pln_updateTotals(){
   document.getElementById('pln-page-total').textContent = pageTotal.toFixed(2)+' m²';
   var grand = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){return ss+r.area_m2;},0); },0);
   document.getElementById('pln-grand-total').textContent = grand.toFixed(2)+' m²';
-  var comm = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ var c=_PLN_COEFF[r.tipo||'interno']; if(c===undefined)c=1; return ss+r.area_m2*c; },0); },0);
+  var comm = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ return ss+r.area_m2*pln_coeffRoom(r); },0); },0);
   var commEl = document.getElementById('pln-comm-total');
   if(commEl) commEl.textContent = comm.toFixed(2)+' m²';
   /* Somme per destinazione d'uso, sull'intero progetto. */
@@ -848,7 +853,10 @@ function pln_updateTotals(){
     if(dest.interni>0)   parts.push('<span style="color:#1E293B;"><b>Interni:</b> '+dest.interni.toFixed(1)+' m²</span>');
     if(dest.esterni>0)   parts.push('<span style="color:#0369A1;"><b>Esterni:</b> '+dest.esterni.toFixed(1)+' m²</span>');
     if(dest.accessori>0) parts.push('<span style="color:#854D0E;"><b>Accessori:</b> '+dest.accessori.toFixed(1)+' m²</span>');
-    destEl.innerHTML = parts.length ? parts.join('<span style="color:#CBD5E1;margin:0 4px;">·</span>') : '';
+    var errPct=_pln.pages.reduce(function(m,p){return Math.max(m,Number(p.calib&&p.calib.erroreAreaPct)||0);},0);
+    if(grand>0)parts.push('<span style="color:#92400E;"><b>Margine area:</b> ±'+errPct.toFixed(1)+'% (±'+(grand*errPct/100).toFixed(1)+' m²)</span>');
+    parts.push('<span style="color:var(--text3);">Interni = netti se tracciati dentro i muri; lordo solo tracciando perimetro esterno separatamente.</span>');
+    destEl.innerHTML=parts.join('<span style="color:#CBD5E1;margin:0 4px;">·</span>');
     destEl.style.display = parts.length ? '' : 'none';
   }
 }
@@ -862,7 +870,7 @@ function pln_saveToImmobile(){
 function pln_valutazioneAI(){
   var totale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){return ss+r.area_m2;},0); },0);
   if(totale<=0){ showToast('Traccia almeno una stanza prima di chiedere la valutazione','','#D97706'); return; }
-  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ var c=_PLN_COEFF[r.tipo||'interno']; if(c===undefined)c=1; return ss+r.area_m2*c; },0); },0);
+  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ return ss+r.area_m2*pln_coeffRoom(r); },0); },0);
   if(typeof callClaude!=='function'){ showToast('Funzione AI non configurata (imposta il Worker in Impostazioni AI)','','#DC2626'); return; }
 
   var immIdx = document.getElementById('pln-imm-ref').value;
@@ -956,7 +964,7 @@ function pln_reportValutazionePRO(){
 }
 function pln_generaCMA(){
   var totale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){return ss+r.area_m2;},0); },0);
-  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ var c=_PLN_COEFF[r.tipo||'interno']; if(c===undefined)c=1; return ss+r.area_m2*c; },0); },0);
+  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ return ss+r.area_m2*pln_coeffRoom(r); },0); },0);
   totale=Math.round(totale*100)/100; commerciale=Math.round(commerciale*100)/100;
   var immIdx=document.getElementById('pln-imm-ref').value;
   var im=immIdx!==''?D.immobili[parseInt(immIdx)]:null;
@@ -1082,7 +1090,7 @@ function pln_pageToImage(page){
 function pln_stampaReport(){
   var totale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){return ss+r.area_m2;},0); },0);
   if(totale<=0){ showToast('Traccia almeno una stanza prima di stampare','','#D97706'); return; }
-  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ var c=_PLN_COEFF[r.tipo||'interno']; if(c===undefined)c=1; return ss+r.area_m2*c; },0); },0);
+  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ return ss+r.area_m2*pln_coeffRoom(r); },0); },0);
   var _DESTR = { interno:'interni', balcone:'esterni', terrazzo:'esterni', giardino:'esterni', box:'accessori', cantina:'accessori', sottotetto:'accessori' };
   var destR = { interni:0, esterni:0, accessori:0 };
   _pln.pages.forEach(function(p){ p.rooms.forEach(function(r){ destR[_DESTR[r.tipo||'interno']||'interni']+=r.area_m2; }); });
@@ -1099,7 +1107,7 @@ function pln_stampaReport(){
   var pagineHtml = _pln.pages.map(function(p){
     var img = pln_pageToImage(p);
     var righe = (p.rooms||[]).map(function(r){
-      var coeff=_PLN_COEFF[r.tipo||'interno']; if(coeff===undefined)coeff=1;
+      var coeff=pln_coeffRoom(r);
       return '<tr><td>'+escH(r.nome)+'</td><td>'+escH(r.tipo||'interno')+'</td><td style="text-align:right">'+r.area_m2.toFixed(2)+'</td><td style="text-align:right">'+r.perimetro_m.toFixed(2)+'</td><td style="text-align:right">'+(coeff*100).toFixed(0)+'%</td><td style="text-align:right">'+(r.area_m2*coeff).toFixed(2)+'</td></tr>';
     }).join('');
     var totPiano=p.rooms.reduce(function(s,r){return s+r.area_m2;},0);
@@ -1149,7 +1157,7 @@ function pln_stampaReport(){
 function pln_archiviaGestionale(){
   var totale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){return ss+r.area_m2;},0); },0);
   if(totale<=0){ showToast('Traccia almeno una stanza prima di archiviare','','#D97706'); return; }
-  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ var c=_PLN_COEFF[r.tipo||'interno']; if(c===undefined)c=1; return ss+r.area_m2*c; },0); },0);
+  var commerciale = _pln.pages.reduce(function(s,p){ return s + p.rooms.reduce(function(ss,r){ return ss+r.area_m2*pln_coeffRoom(r); },0); },0);
   totale=Math.round(totale*100)/100; commerciale=Math.round(commerciale*100)/100;
 
   var nomeProp = (document.getElementById('pln-prop-nome').value||'').trim();
@@ -1158,7 +1166,7 @@ function pln_archiviaGestionale(){
   var im = immIdx!=='' ? D.immobili[parseInt(immIdx)] : null;
 
   var dettaglio = _pln.pages.map(function(p){
-    return { piano: p.name, immagine: pln_pageToImage(p), stanze: p.rooms.map(function(r){ return {nome:r.nome, tipo:(r.tipo||'interno'), mq:Math.round(r.area_m2*100)/100, perimetro:Math.round(r.perimetro_m*100)/100}; }), totalePiano: Math.round(p.rooms.reduce(function(s,r){return s+r.area_m2;},0)*100)/100 };
+    return { piano: p.name, immagine: pln_pageToImage(p), stanze: p.rooms.map(function(r){ return {nome:r.nome,tipo:(r.tipo||'interno'),coeff:pln_coeffRoom(r),mq:Math.round(r.area_m2*100)/100,perimetro:Math.round(r.perimetro_m*100)/100}; }), calibrazione:p.calib?{metodo:p.calib.metodo||'',pxPerMeter:p.calib.pxPerMeter,erroreAreaPct:p.calib.erroreAreaPct||null}:null, totalePiano: Math.round(p.rooms.reduce(function(s,r){return s+r.area_m2;},0)*100)/100 };
   });
   var oggiISO = new Date().toISOString().slice(0,10);
   var progetto = { data:oggiISO, totale:totale, commerciale:commerciale, dettaglio:dettaglio };
@@ -1223,7 +1231,7 @@ function pln_stampaReportSalvato(progetto, intestazione){
   var oggi = progetto.data ? new Date(progetto.data).toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'}) : '';
   var pagineHtml = progetto.dettaglio.map(function(p){
     var righe = (p.stanze||[]).map(function(r){
-      var coeff=_PLN_COEFF[r.tipo||'interno']; if(coeff===undefined)coeff=1;
+      var coeff=pln_coeffRoom(r);
       return '<tr><td>'+escH(r.nome)+'</td><td>'+escH(r.tipo||'interno')+'</td><td style="text-align:right">'+Number(r.mq).toFixed(2)+'</td><td style="text-align:right">'+(coeff*100).toFixed(0)+'%</td><td style="text-align:right">'+(Number(r.mq)*coeff).toFixed(2)+'</td></tr>';
     }).join('');
     return '<div class="piano"><h3>'+escH(p.piano)+'</h3>'
@@ -1352,6 +1360,10 @@ Object.assign(window, {
   pln_drawEditHandles,
   pln_renameRoom,
   pln_setRoomType,
+  pln_setRoomCoeff,
+  pln_coeffRoom,
+  pln_polygonMetrics,
+  pln_polygonValid,
   pln_renderRoomList,
   pln_updateTotals,
   pln_saveToImmobile,
