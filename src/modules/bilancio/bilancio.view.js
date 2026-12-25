@@ -6857,7 +6857,7 @@ window.__ceInternals = {
   console.info(LOG,'landing valutazione collegata a Lead Web/Centrale');
 })();
 
-/* ═══ v236/v243/v257/v258/v259: avvio/sblocco impronta/volto passkey WebAuthn ═══
+/* ═══ v236/v243/v257/v258/v259/v260: avvio/sblocco impronta/volto passkey WebAuthn ═══
    Registrazione in Backup/Sicurezza, pulsante sul login e overlay di blocco
    SOLO sul dispositivo mobile registrato con autenticatore piattaforma.
    Su PC/desktop niente overlay né richiesta biometrica: accesso normale con
@@ -6867,7 +6867,7 @@ window.__ceInternals = {
 (function(){
   if(window.__v236PasskeyPatch) return; window.__v236PasskeyPatch=true;
   var state={busy:false,msg:'',devices:null,support:null,locked:false,initialChecked:false,phase:'',serverChecked:false,serverError:'',listRequestedFor:'',lastError:(function(){try{return localStorage.getItem('v255_passkey_last_error')||'';}catch(e){return '';}})(),
-    prevLoginVisible:true,passwordLoginAt:0,lastRenderSig:'',startupGate:false,autoTried:false,authResolved:false,authHooked:false,passwordFallback:false,startedAt:Date.now(),unlockAttempt:0,unlockStartedAt:0,unlockAbort:null,unlockTimer:null,lockWasVisible:false};
+    prevLoginVisible:true,passwordLoginAt:0,lastRenderSig:'',startupGate:false,autoTried:false,authResolved:false,authHooked:false,passwordFallback:false,startedAt:Date.now(),unlockAttempt:0,unlockStartedAt:0,unlockAbort:null,unlockTimer:null,lockWasVisible:false,persistenceReady:null,sessionRestoreTriedFor:'',lastSessionRefresh:0};
   function $(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function toast(m){if(typeof window.showToast==='function')window.showToast(m,'','#B45309');}
@@ -6901,6 +6901,61 @@ window.__ceInternals = {
     return 'https://fetch-site-emails.immobiliare-agropoli.workers.dev';
   }
   function firebaseUser(){try{return window.firebase&&firebase.auth&&firebase.auth().currentUser;}catch(e){return null;}}
+  /* v260: Firebase deve conservare l'accesso sul telefono (LOCAL), non solo
+     per la scheda/sessione. setPersistence va completata PRIMA del login:
+     per questo avvolgiamo _fbAuthEntra del monolite. Il service worker non
+     fa logout; il problema era la sessione applicativa mobile di 1 ora. */
+  function ensureFirebasePersistence(){
+    if(state.persistenceReady)return state.persistenceReady;
+    state.persistenceReady=(async function(){
+      try{
+        var auth=window.firebase&&firebase.auth&&firebase.auth();
+        var local=window.firebase&&firebase.auth&&firebase.auth.Auth&&firebase.auth.Auth.Persistence&&firebase.auth.Auth.Persistence.LOCAL;
+        if(auth&&auth.setPersistence&&local)await auth.setPersistence(local);
+        return true;
+      }catch(e){console.warn('[v260] persistenza Firebase LOCAL non impostata',e);return false;}
+    })();
+    return state.persistenceReady;
+  }
+  function wrapFirebaseLogin(){
+    if(window.__v260FbAuthEntraWrapped||typeof window._fbAuthEntra!=='function')return;
+    var original=window._fbAuthEntra;
+    window._fbAuthEntra=async function(email,pwd){
+      await ensureFirebasePersistence();
+      return original(email,pwd);
+    };
+    window.__v260FbAuthEntraWrapped=true;
+  }
+  function refreshAppSession(user){
+    if(!user||!isMobileDevice()||!marker())return;
+    if(Date.now()-state.lastSessionRefresh<60000)return;
+    try{
+      var sess=typeof window._loadSession==='function'?window._loadSession():null;
+      if(sess&&typeof window._saveSession==='function'){
+        state.lastSessionRefresh=Date.now();
+        window._saveSession(sess); /* rinnova time: niente scadenza dopo 1 ora */
+      }
+    }catch(e){}
+  }
+  function restoreAppSession(user){
+    /* Se _cu e' scaduto dopo 1 ora ma Firebase LOCAL e' ancora autenticato,
+       ricostruisci la sessione applicativa e richiama checkAuth una volta.
+       L'overlay impronta resta sopra finche' Vincenzo non sblocca. */
+    if(!user||!isMobileDevice()||!marker()||!loginVisible())return;
+    if(state.sessionRestoreTriedFor===user.uid)return;
+    try{
+      var sess=typeof window._loadSession==='function'?window._loadSession():null;
+      var valid=sess&&typeof window._isSessionValid==='function'&&window._isSessionValid(sess);
+      if(valid)return;
+      var users=Array.isArray(window._adm_users)?window._adm_users:[];
+      var email=String(user.email||marker().email||'').toLowerCase();
+      var found=users.find(function(u){return u&&String(u.email||u.user||'').toLowerCase()===email;});
+      if(!found||typeof window._saveSession!=='function'||typeof window.checkAuth!=='function')return;
+      state.sessionRestoreTriedFor=user.uid;
+      window._saveSession(found);
+      window.checkAuth();
+    }catch(e){console.warn('[v260] ripristino sessione applicativa non riuscito',e);}
+  }
   function loginVisible(){var el=$('login-screen');return !el||getComputedStyle(el).display!=='none';}
   function b64urlToBytes(s){
     s=String(s||'').replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);
@@ -7008,7 +7063,8 @@ window.__ceInternals = {
     var el=$('v236-lock');if(el)el.style.display='none';state.lockWasVisible=false;
     var ls=$('login-screen');if(ls){ls.style.display='flex';ls.style.visibility='visible';}
     if(msg&&typeof window._loginSetError==='function')window._loginSetError(msg,'info');
-    renderLoginButton();
+    if(state.authResolved&&!firebaseUser()){var lb=$('v236-login-btn');if(lb)lb.remove();}
+    else renderLoginButton();
   }
   function unlockUi(){
     var el=$('v236-lock');if(el)el.style.display='none';state.locked=false;state.lockWasVisible=false;state.startupGate=false;state.initialChecked=true;var ls=$('login-screen');if(ls)ls.style.visibility='visible';touch();render();
@@ -7016,7 +7072,7 @@ window.__ceInternals = {
   function renderLoginButton(){
     var btn=$('login-btn');if(!btn)return;
     var old=$('v236-login-btn'),m=marker();
-    if(!canBiometricLock()){if(old)old.remove();return;}
+    if(!canBiometricLock()||(state.authResolved&&!firebaseUser())){if(old)old.remove();return;}
     if(!old){
       old=document.createElement('button');old.id='v236-login-btn';old.type='button';
       old.textContent='👆 Tocca per impronta';
@@ -7250,25 +7306,27 @@ window.__ceInternals = {
       state.authHooked=true;
       auth.onAuthStateChanged(function(user){
         state.authResolved=true;
+        if(user){ensureFirebasePersistence();restoreAppSession(user);refreshAppSession(user);}
         if(user&&isMobileDevice()&&marker()&&!state.initialChecked&&!state.passwordFallback&&Date.now()-state.passwordLoginAt>=20000){
           state.startupGate=true;lock('Sessione attiva: conferma con impronta per entrare.');
           if(!state.autoTried){state.autoTried=true;setTimeout(function(){window.__v236Unlock();},80);}
         }else if(!user&&state.startupGate&&!state.passwordFallback){
-          showPasswordLogin('Sessione scaduta: accedi una volta con la password, poi l’impronta partirà all’avvio.');
+          showPasswordLogin('Sessione Firebase chiusa: l’impronta è disattivata finché non accedi una volta con utente e password. Dopo il login resterà attiva all’avvio.');
         }
       });
     }catch(e){}
   }
   function tick(){
-    hideLockIfDesktop();hookAuth();
+    hideLockIfDesktop();wrapFirebaseLogin();ensureFirebasePersistence();hookAuth();
     var visible=loginVisible(),user=firebaseUser(),m=isMobileDevice()?marker():null;
+    if(user){restoreAppSession(user);refreshAppSession(user);}
     /* v257: sul telefono registrato niente email/password all'avvio.
        Schermata impronta subito, anche mentre Firebase ripristina sessione. */
     if(m&&state.support!==false&&!state.initialChecked&&!state.passwordFallback&&Date.now()-state.passwordLoginAt>=20000){
       state.startupGate=true;
       lock(state.busy&&state.unlockStartedAt?'Attendo impronta… conferma sul telefono.':(user?'Sessione attiva: conferma con impronta per entrare.':'Verifica sessione in corso…'));
       if(user&&!state.autoTried){state.autoTried=true;setTimeout(function(){window.__v236Unlock();},80);}
-      else if(!user&&state.authResolved){showPasswordLogin('Sessione scaduta: accedi una volta con la password, poi l’impronta partirà all’avvio.');}
+      else if(!user&&state.authResolved){showPasswordLogin('Sessione Firebase chiusa: l’impronta è disattivata finché non accedi una volta con utente e password. Dopo il login resterà attiva all’avvio.');}
       else if(!user&&Date.now()-state.startedAt>12000){setLockMsg('Verifica sessione lenta: tocca per impronta oppure usa la password.');}
     }
     if(state.prevLoginVisible&&!visible&&user){
@@ -7287,7 +7345,7 @@ window.__ceInternals = {
   tick();touch();
   var tries=0,iv=setInterval(function(){tick();if(++tries>=160)clearInterval(iv);},250);
   setInterval(tick,15000);
-  console.info('[v259] Pulsante/icona impronta sempre cliccabili; reset auto-attempt e timeout 15s');
+  console.info('[v260] Firebase LOCAL prima del login; sessione app rinnovata; impronta nascosta se Firebase chiuso');
 })();
 
 /* ═══ v237: accesso mobile diretto a impronta/volto ═══
