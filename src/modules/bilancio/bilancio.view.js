@@ -8691,7 +8691,7 @@ window.__ceInternals = {
   console.info('[v267] testata originale ripristinata');
 })();
 
-/* ═══ v268: ultima bozza testata, isolata dall'accesso ═══
+/* ═══ v269: testata essenziale e saluto blu, isolati dall'accesso ═══
    Bianca centrata con logo Frimm SOLO dopo autenticazione e con login
    nascosto. Nessun overlay nuovo: gli stili vivono sotto
    body.v268-authenticated e riguardano esclusivamente #mob-header e
@@ -8739,12 +8739,12 @@ window.__ceInternals = {
       /* Bozza attiva soltanto nella sessione autenticata. */
       'body.v268-authenticated #mob-header{background:#ffffff !important;background-image:none !important;color:#10233f !important;border-bottom:1px solid #e5eaf2 !important;box-shadow:0 2px 14px rgba(16,35,63,.08) !important;z-index:1}',
       'body.v268-authenticated #mob-header::before,body.v268-authenticated #mob-header::after{display:none !important;content:none !important}',
-      'body.v268-authenticated #mob-header-top{position:relative;justify-content:center;text-align:center;min-height:104px;margin-bottom:10px}',
+      'body.v268-authenticated #mob-header-top{position:relative;justify-content:center;text-align:center;min-height:82px;margin-bottom:10px}',
       'body.v268-authenticated .mob-hdr-brand{flex:1 1 auto;text-align:center;padding:0 92px;min-width:0}',
       'body.v268-authenticated #v268-frimm-logo{display:block;width:auto;max-width:150px;height:38px;object-fit:contain;margin:0 auto 7px}',
-      'body.v268-authenticated #mob-agency{color:#315b8f !important;font-size:.72rem !important;font-weight:800 !important;letter-spacing:.14em !important;text-shadow:none !important;text-align:center}',
-      'body.v268-authenticated #mob-agency-sub{color:#10233f !important;font-size:1.28rem !important;font-weight:850 !important;line-height:1.15;margin-top:3px;text-align:center}',
-      'body.v268-authenticated #v268-header-sub{color:#64748b;font-size:.78rem;font-weight:600;margin-top:3px;text-align:center}',
+      'body.v268-authenticated #mob-agency{color:#315b8f !important;font-size:.86rem !important;font-weight:800 !important;letter-spacing:.08em !important;text-shadow:none !important;text-align:center}',
+      'body.v268-authenticated #mob-agency-sub{display:none !important}',
+      'body.v268-authenticated #v268-header-sub{display:none !important}',
       'body.v268-authenticated #v268-header-line{width:54px;height:4px;border-radius:99px;background:#f5c542;margin:10px auto 0}',
       'body.v268-authenticated .mob-hdr-actions{position:absolute;top:0;right:0}',
       'body.v268-authenticated #mob-build-badge{display:none !important}',
@@ -8755,12 +8755,19 @@ window.__ceInternals = {
       'body.v268-authenticated #mob-search:focus{background:#ffffff !important;border-color:#315b8f !important}',
       'body.v268-authenticated #mob-search::placeholder{color:#7a8799 !important}',
       'body.v268-authenticated #mob-search-wrap svg{color:#7a8799 !important}',
+      /* Card saluto/data: centrata e abbinata a bianco/blu Frimm. */
+      'body.v268-authenticated .mh-hero{background:linear-gradient(135deg,#08294f 0%,#0f4c81 58%,#1d7ac2 100%) !important;text-align:center;border:1px solid #dbeafe;border-top:none;box-shadow:0 10px 24px rgba(15,76,129,.18)}',
+      'body.v268-authenticated .mh-hero::before{background:radial-gradient(circle,rgba(255,255,255,.22) 0%,transparent 70%)}',
+      'body.v268-authenticated .mh-hero::after{background:radial-gradient(circle,rgba(147,197,253,.28) 0%,transparent 70%)}',
+      'body.v268-authenticated .mh-greeting{color:#bfdbfe !important;text-align:center}',
+      'body.v268-authenticated .mh-date-line{color:#ffffff !important;text-align:center}',
+      'body.v268-authenticated .mh-date-sub{color:#dbeafe !important;text-align:center}',
       /* Stessa bozza, contenuta nella sidebar desktop autenticata. */
       'body.v268-authenticated #app-sidebar .sb-logo{background:#ffffff;text-align:center}',
       'body.v268-authenticated #app-sidebar #brand-logo-img{margin-left:auto;margin-right:auto;max-height:44px}',
       'body.v268-authenticated #app-sidebar #brand-logo-agency{color:#315b8f !important;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}',
-      'body.v268-authenticated #app-sidebar #brand-logo-agent{justify-content:center;color:#10233f !important;font-size:1rem;font-weight:800}',
-      '@media(max-width:380px){body.v268-authenticated .mob-hdr-brand{padding:0 86px}body.v268-authenticated #mob-agency-sub{font-size:1.12rem !important}body.v268-authenticated #v268-frimm-logo{max-width:126px;height:34px}}'
+      'body.v268-authenticated #app-sidebar #brand-logo-agent{display:none !important}',
+      '@media(max-width:380px){body.v268-authenticated .mob-hdr-brand{padding:0 86px}body.v268-authenticated #mob-agency{font-size:.78rem !important}body.v268-authenticated #v268-frimm-logo{max-width:126px;height:34px}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -8778,11 +8785,11 @@ window.__ceInternals = {
       if(src&&logo.getAttribute('src')!==src) logo.setAttribute('src',src);
       logo.style.display=src?'':'none';
     }
-    if(agency) agency.textContent='LE CASE DALLA A ALLO Z';
-    if(sub) sub.textContent='Vincenzo Carnicelli';
+    if(agency) agency.textContent='Frimm Capital Casa Paestum';
+    if(sub) sub.textContent='';
     if(!$('v268-header-sub')){
       var extra=document.createElement('div');
-      extra.id='v268-header-sub'; extra.textContent='Frimm Capital Casa Paestum';
+      extra.id='v268-header-sub'; extra.textContent='';
       brand.appendChild(extra);
       var line=document.createElement('div');
       line.id='v268-header-line'; brand.appendChild(line);
@@ -8815,5 +8822,5 @@ window.__ceInternals = {
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',sync,{once:true});
   window.__v268Timer=setInterval(sync,500);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sync();});
-  console.info('[v268] testata bianca centrata attiva solo dopo autenticazione');
+  console.info('[v269] testata essenziale e saluto blu attivi solo dopo autenticazione');
 })();
