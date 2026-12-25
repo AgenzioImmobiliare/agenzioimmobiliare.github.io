@@ -8690,3 +8690,130 @@ window.__ceInternals = {
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cleanup,{once:true});
   console.info('[v267] testata originale ripristinata');
 })();
+
+/* ═══ v268: ultima bozza testata, isolata dall'accesso ═══
+   Bianca centrata con logo Frimm SOLO dopo autenticazione e con login
+   nascosto. Nessun overlay nuovo: gli stili vivono sotto
+   body.v268-authenticated e riguardano esclusivamente #mob-header e
+   la testata sidebar. Il login resta sopra l'header, con input sempre
+   cliccabili. Rollback immediato da console: __v268RollbackHeader(). */
+(function(){
+  if(window.__v268Header) return; window.__v268Header=true;
+  var originals={};
+  function $(id){return document.getElementById(id);}
+  function visible(el){
+    if(!el) return false;
+    var s=getComputedStyle(el);
+    return s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity||1)!==0;
+  }
+  function authenticated(){
+    var u=null;
+    try{u=window._currentUser||null;}catch(e){}
+    var login=$('login-screen'), lock=$('v236-lock');
+    return !!(u&&(u.id||u.email||u.user)&&!visible(login)&&!visible(lock));
+  }
+  function remember(id){
+    var el=$(id);
+    if(el&&!(id in originals)) originals[id]=el.textContent;
+    return el;
+  }
+  function logoSrc(){
+    try{
+      if(typeof window.getLogoAgenzia==='function'){
+        var src=window.getLogoAgenzia();
+        if(src) return src;
+      }
+    }catch(e){}
+    var configured=$('brand-logo-img')||$('brand-login-logo');
+    return configured&&configured.getAttribute('src')?configured.getAttribute('src'):'';
+  }
+  function ensureStyle(){
+    if($('v268-header-style')) return;
+    var st=document.createElement('style');
+    st.id='v268-header-style';
+    st.textContent=[
+      /* Accesso sempre sopra l'header; l'overlay impronta esistente resta sopra il login. */
+      '#login-screen{z-index:100000 !important;pointer-events:auto !important}',
+      '#login-screen input,#login-screen button{pointer-events:auto !important;touch-action:manipulation}',
+      '#login-screen #login-user,#login-screen #login-pwd{position:relative;z-index:1}',
+      /* Bozza attiva soltanto nella sessione autenticata. */
+      'body.v268-authenticated #mob-header{background:#ffffff !important;background-image:none !important;color:#10233f !important;border-bottom:1px solid #e5eaf2 !important;box-shadow:0 2px 14px rgba(16,35,63,.08) !important;z-index:1}',
+      'body.v268-authenticated #mob-header::before,body.v268-authenticated #mob-header::after{display:none !important;content:none !important}',
+      'body.v268-authenticated #mob-header-top{position:relative;justify-content:center;text-align:center;min-height:104px;margin-bottom:10px}',
+      'body.v268-authenticated .mob-hdr-brand{flex:1 1 auto;text-align:center;padding:0 92px;min-width:0}',
+      'body.v268-authenticated #v268-frimm-logo{display:block;width:auto;max-width:150px;height:38px;object-fit:contain;margin:0 auto 7px}',
+      'body.v268-authenticated #mob-agency{color:#315b8f !important;font-size:.72rem !important;font-weight:800 !important;letter-spacing:.14em !important;text-shadow:none !important;text-align:center}',
+      'body.v268-authenticated #mob-agency-sub{color:#10233f !important;font-size:1.28rem !important;font-weight:850 !important;line-height:1.15;margin-top:3px;text-align:center}',
+      'body.v268-authenticated #v268-header-sub{color:#64748b;font-size:.78rem;font-weight:600;margin-top:3px;text-align:center}',
+      'body.v268-authenticated #v268-header-line{width:54px;height:4px;border-radius:99px;background:#f5c542;margin:10px auto 0}',
+      'body.v268-authenticated .mob-hdr-actions{position:absolute;top:0;right:0}',
+      'body.v268-authenticated #mob-build-badge{display:none !important}',
+      'body.v268-authenticated .mob-icon-btn{background:#f4f7fb !important;border:1px solid #e5eaf2 !important;color:#315b8f !important;backdrop-filter:none !important}',
+      'body.v268-authenticated .mob-icon-btn-gold{background:#f5c542 !important;border-color:#f5c542 !important;color:#10233f !important}',
+      'body.v268-authenticated #mob-sync-badge{background:#f4f7fb !important;border-color:#dbe5f1 !important;color:#315b8f !important;box-shadow:none !important;backdrop-filter:none !important;margin-left:0 !important;margin-right:0 !important}',
+      'body.v268-authenticated #mob-search{background:#f4f7fb !important;border-color:#e5eaf2 !important;color:#10233f !important;backdrop-filter:none !important}',
+      'body.v268-authenticated #mob-search:focus{background:#ffffff !important;border-color:#315b8f !important}',
+      'body.v268-authenticated #mob-search::placeholder{color:#7a8799 !important}',
+      'body.v268-authenticated #mob-search-wrap svg{color:#7a8799 !important}',
+      /* Stessa bozza, contenuta nella sidebar desktop autenticata. */
+      'body.v268-authenticated #app-sidebar .sb-logo{background:#ffffff;text-align:center}',
+      'body.v268-authenticated #app-sidebar #brand-logo-img{margin-left:auto;margin-right:auto;max-height:44px}',
+      'body.v268-authenticated #app-sidebar #brand-logo-agency{color:#315b8f !important;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}',
+      'body.v268-authenticated #app-sidebar #brand-logo-agent{justify-content:center;color:#10233f !important;font-size:1rem;font-weight:800}',
+      '@media(max-width:380px){body.v268-authenticated .mob-hdr-brand{padding:0 86px}body.v268-authenticated #mob-agency-sub{font-size:1.12rem !important}body.v268-authenticated #v268-frimm-logo{max-width:126px;height:34px}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  function ensureBrand(){
+    var brand=document.querySelector('#mob-header .mob-hdr-brand');
+    if(!brand) return;
+    var agency=remember('mob-agency'), sub=remember('mob-agency-sub');
+    var src=logoSrc(), logo=$('v268-frimm-logo');
+    if(src&&!logo){
+      logo=document.createElement('img');
+      logo.id='v268-frimm-logo'; logo.alt='Frimm';
+      brand.insertBefore(logo,brand.firstChild);
+    }
+    if(logo){
+      if(src&&logo.getAttribute('src')!==src) logo.setAttribute('src',src);
+      logo.style.display=src?'':'none';
+    }
+    if(agency) agency.textContent='LE CASE DALLA A ALLO Z';
+    if(sub) sub.textContent='Vincenzo Carnicelli';
+    if(!$('v268-header-sub')){
+      var extra=document.createElement('div');
+      extra.id='v268-header-sub'; extra.textContent='Frimm Capital Casa Paestum';
+      brand.appendChild(extra);
+      var line=document.createElement('div');
+      line.id='v268-header-line'; brand.appendChild(line);
+    }
+  }
+  function restoreBrand(){
+    Object.keys(originals).forEach(function(id){
+      var el=$(id); if(el) el.textContent=originals[id];
+    });
+    ['v268-frimm-logo','v268-header-sub','v268-header-line'].forEach(function(id){
+      var el=$(id); if(el&&el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+  function sync(){
+    ensureStyle();
+    var active=authenticated();
+    document.body.classList.toggle('v268-authenticated',active);
+    if(active) ensureBrand(); else restoreBrand();
+  }
+  window.__v268RollbackHeader=function(){
+    document.body.classList.remove('v268-authenticated');
+    restoreBrand();
+    var st=$('v268-header-style');
+    if(st&&st.parentNode) st.parentNode.removeChild(st);
+    if(window.__v268Timer) clearInterval(window.__v268Timer);
+    window.__v268Header=false;
+    console.info('[v268] rollback testata eseguito');
+  };
+  sync();
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',sync,{once:true});
+  window.__v268Timer=setInterval(sync,500);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)sync();});
+  console.info('[v268] testata bianca centrata attiva solo dopo autenticazione');
+})();
