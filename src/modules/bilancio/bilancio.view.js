@@ -6857,7 +6857,7 @@ window.__ceInternals = {
   console.info(LOG,'landing valutazione collegata a Lead Web/Centrale');
 })();
 
-/* ═══ v236/v243/v257: avvio/sblocco impronta/volto passkey WebAuthn ═══
+/* ═══ v236/v243/v257/v258: avvio/sblocco impronta/volto passkey WebAuthn ═══
    Registrazione in Backup/Sicurezza, pulsante sul login e overlay di blocco
    SOLO sul dispositivo mobile registrato con autenticatore piattaforma.
    Su PC/desktop niente overlay né richiesta biometrica: accesso normale con
@@ -6968,7 +6968,7 @@ window.__ceInternals = {
     el=document.createElement('div');el.id='v236-lock';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
     el.innerHTML='<div class="box"><div class="v236-lock-icon" aria-hidden="true">👆</div><h2>Accesso con impronta</h2>'
       +'<p>Conferma con impronta, volto o PIN del telefono per entrare nel gestionale.</p>'
-      +'<button id="v236-unlock-btn" onclick="__v236Unlock()">Tocca per impronta</button>'
+      +'<button id="v236-unlock-btn" onclick="__v236Unlock(false,true)">Tocca per impronta</button>'
       +'<button id="v236-password-btn" onclick="__v236PasswordFallback()">Usa la password</button>'
       +'<div class="msg" id="v236-lock-msg" role="status"></div></div>';
     document.body.appendChild(el);return el;
@@ -7004,7 +7004,7 @@ window.__ceInternals = {
     if(!old){
       old=document.createElement('button');old.id='v236-login-btn';old.type='button';
       old.textContent='👆 Tocca per impronta';
-      old.onclick=function(){window.__v236Unlock(true);};
+      old.onclick=function(){window.__v236Unlock(true,true);};
       btn.parentNode.insertBefore(old,btn.nextSibling);
     }
     old.disabled=state.busy;
@@ -7109,7 +7109,7 @@ window.__ceInternals = {
     }catch(e){state.msg=friendlyError(e,state.phase);rememberError(state.msg);}
     state.busy=false;state.phase='';state.lastRenderSig='';render();
   };
-  window.__v236Unlock=async function(fromLogin){
+  window.__v236Unlock=async function(fromLogin,manual){
     if(state.busy)return;
     if(!isMobileDevice()){hideLockIfDesktop();window.__v236PasswordFallback();return;}
     var m=marker();if(!m){toast('Passkey non attiva su questo dispositivo');return;}
@@ -7135,11 +7135,14 @@ window.__ceInternals = {
       state.msg='Sblocco riuscito con impronta/volto.';rememberError('');
       unlockUi();
     }catch(e){
-      var msg=(e&&e.name==='NotAllowedError')?'Tocca il pulsante grande e conferma con impronta, volto o PIN.':friendlyError(e,'lo sblocco');
-      setLockMsg(msg);state.msg=msg;if(!(e&&e.name==='NotAllowedError'))rememberError(msg);
-      if(fromLogin&&typeof window._loginSetError==='function')window._loginSetError(msg,'warning');
+      var gestureBlocked=e&&e.name==='NotAllowedError'&&!manual;
+      var msg=gestureBlocked?'Tocca il pulsante grande e conferma con impronta, volto o PIN.'
+        :(e&&e.name==='NotAllowedError'?'Impronta annullata o non riconosciuta: accedi con utente e password, oppure riprova con il pulsante impronta.':friendlyError(e,'lo sblocco')+' Accedi con utente e password oppure riprova con impronta.');
+      setLockMsg(msg);state.msg=msg;if(!gestureBlocked)rememberError(msg);
+      if(!gestureBlocked){state.passwordFallback=true;showPasswordLogin(msg);}
+      else if(fromLogin&&typeof window._loginSetError==='function')window._loginSetError(msg,'warning');
     }
-    state.busy=false;if(state.locked)lock(state.msg);state.lastRenderSig='';render();
+    state.busy=false;if(state.locked&&!state.passwordFallback)lock(state.msg);state.lastRenderSig='';render();
   };
   window.__v236PasswordFallback=function(){
     state.passwordFallback=true;state.initialChecked=true;state.startupGate=false;
@@ -7229,11 +7232,11 @@ window.__ceInternals = {
     if(m&&user&&!visible&&!state.locked&&state.initialChecked&&mins>0&&Date.now()-lastActivity()>mins*60000)lock('Bloccato dopo inattività.');
     render();
   }
-  checkSupport().then(function(ok){state.lastRenderSig='';if(!ok&&state.startupGate)showPasswordLogin('Impronta non disponibile in questo browser: accedi con la password.');tick();});
+  checkSupport().then(function(ok){state.lastRenderSig='';if(!ok&&state.startupGate)showPasswordLogin('Impronta non disponibile: accedi con utente e password.');tick();});
   tick();touch();
   var tries=0,iv=setInterval(function(){tick();if(++tries>=160)clearInterval(iv);},250);
   setInterval(tick,15000);
-  console.info('[v257] Avvio impronta automatico su telefono registrato; PC/password fallback');
+  console.info('[v258] Avvio impronta automatico su telefono registrato; PC/password fallback');
 })();
 
 /* ═══ v237: accesso mobile diretto a impronta/volto ═══
