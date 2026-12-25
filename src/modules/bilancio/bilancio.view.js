@@ -8669,116 +8669,24 @@ window.__ceInternals = {
 })();
 
 
-/* ═══ v265: testata minimal bianca centrata con logo Frimm ═══
-   Solo testata mobile/desktop: contenuti Dashboard/Immobili/Clienti invariati. */
+/* ═══ v267: rollback testata originale pre-v264 ═══
+   Rimuove solo eventuali residui DOM degli override v264-v266 se la pagina
+   era già aperta con il vecchio modulo. Nessuna modifica a testata,
+   accesso o sblocco biometrico precedenti (v263). */
 (function(){
-  if(window.__v265Header) return; window.__v265Header=true;
-  var style=document.createElement('style'); style.id='v265-header-style';
-  style.textContent=[
-    'html body #mobile-app #mob-header{background:#ffffff!important;background-color:#ffffff!important;background-image:none!important;color:#10233f!important;border-bottom:1px solid #e5eaf2!important;box-shadow:0 6px 22px rgba(16,35,63,.07)!important;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 14px!important;text-align:center}',
-    'html body #mobile-app #mob-header-top,html body #mobile-app .mob-hdr-brand{background:transparent!important;background-image:none!important}',
-    '#v265-frimm-logo{display:block!important;width:min(150px,43vw)!important;height:48px!important;max-width:150px!important;max-height:48px!important;object-fit:contain!important;object-position:center!important;margin:0 auto 8px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}',
-    '#mob-header::before,#mob-header::after{display:none!important}',
-    '#mob-header-top{display:block!important;margin:0!important;position:relative;min-height:34px}',
-    '.mob-hdr-brand{text-align:center!important;padding:0 8px 13px;background:linear-gradient(#f5c542,#f5c542) center bottom/54px 4px no-repeat}',
-    '#mob-agency{max-width:calc(100% - 156px);margin:0 auto;font-family:var(--font-ui),system-ui,sans-serif!important;font-size:.72rem!important;font-weight:850!important;letter-spacing:.16em!important;color:#315b8f!important;text-shadow:none!important;line-height:1.25!important}',
-    '#mob-agency-sub{font-size:1.42rem!important;font-weight:850!important;color:#10233f!important;line-height:1.15!important;margin-top:7px!important;letter-spacing:-.02em}',
-    '.mob-hdr-brand::after{content:"Frimm Capital Casa Paestum";display:block;color:#6b7a90;font-size:.82rem;font-weight:600;margin-top:3px}',
-    '.mob-hdr-actions{position:absolute!important;right:0;top:0;gap:6px!important}',
-    '#mob-build-badge{display:none!important}',
-    '#mob-header .mob-icon-btn{width:34px!important;height:34px!important;border-radius:50%!important;background:#f4f7fb!important;border:1px solid #e5eaf2!important;color:#315b8f!important;box-shadow:none!important;backdrop-filter:none!important}',
-    '#mob-header .mob-icon-btn-gold{background:#fff7d6!important;border-color:#f1d77a!important;color:#9a6b00!important}',
-    '#mob-sync-badge{margin:13px 0 0!important;padding:8px 11px!important;background:#f4f7fb!important;border:1px solid #e5eaf2!important;color:#315b8f!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:999px!important;font-size:.72rem!important}',
-    '#mob-search-wrap{margin-top:9px}',
-    '#mob-search{background:#f4f7fb!important;border:1px solid #e5eaf2!important;color:#10233f!important;border-radius:14px!important;padding:12px 12px 12px 40px!important;backdrop-filter:none!important;font-size:16px!important}',
-    '#mob-search:focus{background:#fff!important;border-color:#b9c9de!important;box-shadow:0 0 0 3px rgba(49,91,143,.09)!important}',
-    '#mob-search::placeholder{color:#7a8799!important}',
-    '#mob-search-wrap svg{color:#7a8799!important;left:14px!important}',
-    'html body #app-sidebar .sb-logo{display:flex!important;flex-direction:column!important;align-items:center!important;background:#ffffff!important;background-color:#ffffff!important;background-image:none!important;text-align:center!important;padding:18px 16px 16px!important;border-bottom:1px solid #e5eaf2!important}',
-    '.sb-logo::before{content:"LE CASE DALLA A ALLO Z";order:2;display:block;font-size:.66rem;font-weight:850;letter-spacing:.16em;color:#315b8f;margin:0 0 7px}',
-    '#brand-logo-img{order:1;display:block!important;width:min(164px,100%)!important;height:54px!important;max-width:164px!important;max-height:54px!important;object-fit:contain!important;object-position:center!important;margin:0 auto 9px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}',
-    '#brand-logo-agency{display:none!important}',
-    '#brand-logo-agent{order:3;display:block!important;justify-content:center!important;font-size:1.05rem!important;font-weight:850!important;color:#10233f!important;margin:0!important}',
-    '.sb-logo small::before{display:none!important}',
-    '.sb-logo::after{order:4;content:"Frimm Capital Casa Paestum";display:block;color:#6b7a90;font-size:.76rem;font-weight:600;margin-top:3px;padding-bottom:11px;background:linear-gradient(#f5c542,#f5c542) center bottom/54px 4px no-repeat}',
-    '#app-version-badge{order:5;margin-top:10px!important;background:#f4f7fb!important;color:#315b8f!important;border:1px solid #e5eaf2}',
-    '@media(max-width:380px){.mob-hdr-brand{padding-left:4px;padding-right:4px}#mob-agency{font-size:.64rem!important}#mob-agency-sub{font-size:1.22rem!important}.mob-hdr-brand::after{font-size:.76rem}}'
-  ].join('\n');
-  (document.body||document.head||document.documentElement).appendChild(style);
-  var logoSrc='';
-  function findLogo(){
-    var imgs=[document.getElementById('brand-logo-img'),document.getElementById('brand-login-logo')];
-    for(var i=0;i<imgs.length;i++){var src=imgs[i]&&(imgs[i].currentSrc||imgs[i].src);if(src&&src.length>20&&src!==location.href)return src;}
-    if(logoSrc)return logoSrc;
-    var scripts=document.scripts||[];
-    for(var j=0;j<scripts.length;j++){var m=(scripts[j].textContent||'').match(/KA_LOGO_FRIMM='(data:image\/png;base64,[^']+)'/);if(m){logoSrc=m[1];return logoSrc;}}
-    return '';
-  }
-  function apply(){
-    if(style.parentNode&&document.body&&style!==document.body.lastElementChild)document.body.appendChild(style);
-    var header=document.getElementById('mob-header');
-    if(header){header.style.setProperty('background','#ffffff','important');header.style.setProperty('background-color','#ffffff','important');header.style.setProperty('background-image','none','important');}
-    var a=document.getElementById('mob-agency'), sub=document.getElementById('mob-agency-sub');
-    if(a&&a.textContent!=='LE CASE DALLA A ALLO Z')a.textContent='LE CASE DALLA A ALLO Z';
-    if(sub&&sub.textContent!=='Vincenzo Carnicelli')sub.textContent='Vincenzo Carnicelli';
-    var src=findLogo(), brand=document.querySelector('.mob-hdr-brand'), logo=document.getElementById('v265-frimm-logo');
-    if(brand&&src){
-      if(!logo){logo=document.createElement('img');logo.id='v265-frimm-logo';logo.alt='Logo Frimm';brand.insertBefore(logo,brand.firstChild);}
-      if(logo.getAttribute('src')!==src)logo.src=src;
-    }
-    var side=document.getElementById('brand-logo-img');
-    if(side&&src){if(side.getAttribute('src')!==src)side.src=src;side.alt='Logo Frimm';side.style.setProperty('display','block','important');}
-    var search=document.getElementById('mob-search');
-    if(search&&search.placeholder.indexOf('Cerca clienti')!==0)search.placeholder='Cerca clienti, immobili…';
-  }
-  apply();
-  try{new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true,characterData:true});}catch(e){}
-  setInterval(apply,1200);
-  console.info('[v265] testata bianca con logo Frimm attiva');
-})();
-
-/* ═══ v266: login sempre sopra testata/logo e input inseribili ═══
-   Urgente 25/12: dopo v265 Vincenzo non riusciva a inserire accesso.
-   La testata resta visiva; quando login è aperto non intercetta tocchi.
-   Overlay biometrico resta sopra login, fallback password lo nasconde. */
-(function(){
-  if(window.__v266LoginFix) return; window.__v266LoginFix=true;
-  var style=document.createElement('style'); style.id='v266-login-fix-style';
-  style.textContent=[
-    'html body #login-screen{position:fixed!important;inset:0!important;z-index:200000!important;pointer-events:auto!important;touch-action:manipulation!important}',
-    'html body #login-screen input,html body #login-screen button,html body #login-screen a{pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}',
-    'html body #login-screen #login-user,html body #login-screen #login-pwd{position:relative!important;z-index:3!important;font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;caret-color:#10233f!important}',
-    'html body.v266-login-open #mob-header,html body.v266-login-open #app-sidebar,html body.v266-login-open #v265-frimm-logo{pointer-events:none!important}',
-    'html body #v236-lock{z-index:200001!important;pointer-events:auto!important}',
-    'html body #v236-lock button{pointer-events:auto!important;touch-action:manipulation!important}'
-  ].join('\n');
-  (document.head||document.documentElement).appendChild(style);
-  function visible(el){return !!el&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';}
-  function sync(){
-    var login=document.getElementById('login-screen'), lock=document.getElementById('v236-lock');
-    var lockOpen=visible(lock), loginOpen=!!login&&getComputedStyle(login).display!=='none';
-    document.body.classList.toggle('v266-login-open',loginOpen&&!lockOpen);
-    if(login){
-      if(document.body&&login.parentNode===document.body&&document.body.lastElementChild!==login&&!lockOpen)document.body.appendChild(login);
-      login.style.setProperty('z-index','200000','important');
-      login.style.setProperty('pointer-events',lockOpen?'none':'auto','important');
-      if(!lockOpen&&loginOpen)login.style.setProperty('visibility','visible','important');
-    }
-    ['login-user','login-pwd'].forEach(function(id){
-      var input=document.getElementById(id); if(!input)return;
-      input.disabled=false; input.readOnly=false;
-      input.removeAttribute('disabled'); input.removeAttribute('readonly');
-      input.style.setProperty('pointer-events','auto','important');
-      input.style.setProperty('position','relative','important');
-      input.style.setProperty('z-index','3','important');
+  function cleanup(){
+    ['v265-header-style','v266-login-fix-style','v265-frimm-logo'].forEach(function(id){
+      var el=document.getElementById(id); if(el&&el.parentNode)el.parentNode.removeChild(el);
     });
+    if(document.body)document.body.classList.remove('v266-login-open');
+    var header=document.getElementById('mob-header');
+    if(header){header.style.removeProperty('background');header.style.removeProperty('background-color');header.style.removeProperty('background-image');}
+    var agency=document.getElementById('mob-agency'), sub=document.getElementById('mob-agency-sub'), search=document.getElementById('mob-search');
+    if(agency&&agency.textContent==='LE CASE DALLA A ALLO Z')agency.textContent='FRIMM CAPITAL CASA PAESTUM';
+    if(sub&&sub.textContent==='Vincenzo Carnicelli')sub.textContent='Vincenzo Carnicelli';
+    if(search&&search.placeholder==='Cerca clienti, immobili…')search.placeholder='Cerca...';
   }
-  document.addEventListener('pointerdown',function(e){
-    var input=e.target&&e.target.closest&&e.target.closest('#login-user,#login-pwd');
-    if(input){sync();setTimeout(function(){try{input.focus({preventScroll:true});}catch(err){input.focus();}},0);}
-  },true);
-  sync();
-  try{new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
-  setInterval(sync,500);
-  console.info('[v266] login sopra testata/logo, input email/password attivi');
+  cleanup();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cleanup,{once:true});
+  console.info('[v267] testata originale ripristinata');
 })();
