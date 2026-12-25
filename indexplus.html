@@ -1490,6 +1490,13 @@ body.soc-fs .soc-tabbar{background:#0A0F14}
   .sidebar .nav-item { padding: 8px 10px; font-size: 0.75rem; }
   .perf-table th, .perf-table td { padding: 8px 6px !important; font-size: .68rem !important; }
   .perf-toolbar { flex-direction: column; align-items: stretch; }
+  /* v262: Marketing Hub usabile da telefono, senza menu/padding desktop */
+  .app-header{padding:0 10px;height:56px}.logo{gap:8px;min-width:0}.logo-text{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.logo-sub{white-space:nowrap}
+  .sidebar{padding:8px;gap:6px;overflow:visible}.sidebar-group{flex:1 1 46%;min-width:0;padding:0}.sidebar-group:first-child{flex-basis:100%}
+  .nav-head,.sidebar .nav-item{min-height:42px}.nav-sub{margin-left:8px;padding-left:6px}.nav-item span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .main-content{padding:16px 12px calc(84px + env(safe-area-inset-bottom))}.page-title{font-size:1.55rem}.page-title-row{margin-bottom:16px;gap:10px;flex-wrap:wrap}
+  .card-header{padding:14px}.card-body{padding:14px}input,select,textarea{font-size:16px!important}
+  .vai-clip-del{display:flex;width:26px;height:26px}
 }
 
 /* ═══════ PERFORMANCE ANNUNCI ═══════ */
@@ -5506,9 +5513,7 @@ hubTema();
       if(p && p.catch) p.catch(()=>{});
     }catch(e){}
   }
-  document.addEventListener('click', vaiEntraSchermoIntero);
-  document.addEventListener('keydown', vaiEntraSchermoIntero);
-  document.addEventListener('touchstart', vaiEntraSchermoIntero);
+  if(window.matchMedia && window.matchMedia('(min-width:901px) and (pointer:fine)').matches){ document.addEventListener('click', vaiEntraSchermoIntero); document.addEventListener('keydown', vaiEntraSchermoIntero); }
 })();
 </script>
 
@@ -5525,7 +5530,7 @@ hubTema();
     </div>
     <div>
       <div class="logo-text" id="hdr-agency">Le case dalla A allo Z.io</div>
-      <div class="logo-sub">IndexPlus · Marketing Hub <span style="background:#1A7A4A;color:#fff;padding:1px 7px;border-radius:10px;font-size:.62rem;font-weight:800;margin-left:6px;letter-spacing:.5px">v.22nov-FONTMANROPE</span></div>
+      <div class="logo-sub">IndexPlus · Marketing Hub <span style="background:#1A7A4A;color:#fff;padding:1px 7px;border-radius:10px;font-size:.62rem;font-weight:800;margin-left:6px;letter-spacing:.5px">v262 Marketing</span></div>
     </div>
   </div>
   <div class="hub-destra" style="display:flex;gap:10px;align-items:center">
@@ -5614,10 +5619,10 @@ hubTema();
           <span>Caroselli Immobile</span>
           <span class="nav-badge" style="background:#7C3AED;color:white">NUOVA</span>
         </div>
-        <!-- [11 nov 2026] Reel Foto+Prezzo: il Reel lo genera Claude, qui si prepara la richiesta pronta da incollare -->
+        <!-- [11 nov 2026] Reel INFO: il Reel lo genera Claude, qui si prepara la richiesta pronta da incollare -->
         <div class="nav-item" onclick="switchSection('reelcomposer')" title="Scegli l'immobile: prepara il messaggio pronto da incollare a Claude per generare il Reel verticale">
           <div class="ni-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 6h4M10 18h4"/></svg></div>
-          <span>Reel Foto+Prezzo</span>
+          <span>Reel INFO</span>
           <span class="nav-badge" style="background:#7C3AED;color:white">NUOVA</span>
         </div>
       </div>
@@ -7229,7 +7234,7 @@ Un caro saluto,
       </div>
     </div>
 
-    <!-- ══════════════ REEL FOTO+PREZZO [11 nov 2026] ══════════════
+    <!-- ══════════════ REEL INFO [11 nov 2026] ══════════════
          Il Reel (progetto Remotion) non è un'app self-service: lo genera
          Claude su richiesta. Qui si prepara solo il messaggio con i dati
          già pronti, da copiare e incollare in chat. -->
@@ -7237,7 +7242,7 @@ Un caro saluto,
       <div class="page-title-row">
         <div>
           <div class="page-title">Reel <span>Foto+Prezzo</span></div>
-          <div class="page-subtitle">Scegli l'immobile: copia il messaggio già pronto e incollalo in chat con Claude per avere il Reel verticale.</div>
+          <div class="page-subtitle">Scegli l'immobile: copia il messaggio già pronto. Prezzo e civico restano fuori dal Reel e dalla caption: si mandano in privato a chi scrive INFO.</div>
         </div>
       </div>
       <div class="card" style="margin-bottom:18px">
@@ -9121,7 +9126,13 @@ function bridgeHandleQueryString(){
       'compleanni':    'compleanni',
       'templates':     'templates',
       'template-wa':   'templates',
-      'portali':       'portali',
+      'portali':       'pipeline',
+      'openhouse':     'openhouse',
+      'regali':        'regali',
+      'settimana':     'settimana',
+      'social':        'social',
+      'videoai':       'videoai',
+      'gobbo':         'videoai',
       'log':           'log',
       'ai':            'ai',
       'report-mensile':'log',  /* fallback: log = storico */
@@ -10797,6 +10808,7 @@ function _vaiConfermaModal(opt){
   });
 }
 function _vaiSwitchSectionCore(name){
+  if(!document.getElementById('sec-'+name)){ console.warn('[Marketing Hub] sezione sconosciuta:',name); name='overview'; }
   document.querySelectorAll('.section-panel').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
   const panel = document.getElementById('sec-' + name);
@@ -10916,7 +10928,7 @@ const SECTION_LABEL = {
   libreria:'Libreria Cilento', libgrafiche:'Libreria Clip Grafiche', openhouse:'Open House',
   compleanni:'Compleanni', recensioni:'Recensioni Google', templates:'Template Messaggi',
   settimana:'Piano Social', linkinbio:'Link in Bio', timeline:'Timeline Contatti', regali:'Liste regali',
-  ai:'Genera con AI', log:'Log Attività', caroselli:'Caroselli Immobile', reelcomposer:'Reel Foto+Prezzo'
+  ai:'Genera con AI', log:'Log Attività', caroselli:'Caroselli Immobile', reelcomposer:'Reel INFO'
 };
 
 /* Avanti/indietro nella CRONOLOGIA delle finestre aperte (non in ordine fisso di menu) */
@@ -17360,7 +17372,7 @@ function carOpenTabClick(){
   return true;
 }
 
-/* ══════════ REEL FOTO+PREZZO [11 nov 2026] ══════════
+/* ══════════ REEL INFO [11 nov 2026] ══════════
    Non un'app self-service: prepara solo il messaggio pronto da incollare
    in chat con Claude, con i dati reali dell'immobile già dentro. */
 function reelFillImmSelect(){
@@ -17477,7 +17489,7 @@ function reelBuildMessaggio(im, opts){
   const locali = im.locali || im.camere ? [im.locali, im.camere].filter(Boolean).join('/') : '';
   const media = opts.media || [];
   const link = (opts.link || '').trim() || im.linkPortale || '';
-  const musica = REEL_MUSICHE[opts.musica] || REEL_MUSICHE.elegante;
+  const musica = REEL_MUSICHE[opts.musica] || REEL_MUSICHE.vivace;
   const logoPos = REEL_LOGO_POS_LABEL[opts.logoPos] || REEL_LOGO_POS_LABEL['top-left'];
   const logoSize = REEL_LOGO_SIZE_LABEL[String(opts.logoSize)] || 'Medio';
   const haClip = media.some(m=>m.type==='clip');
@@ -17490,9 +17502,8 @@ function reelBuildMessaggio(im, opts){
   if(im.ref) msg += '- Rif.: '+im.ref+'\n';
   if(im.tipo) msg += '- Tipo: '+im.tipo+'\n';
   if(im.stato) msg += '- Stato: '+im.stato+'\n';
-  if(im.indirizzo) msg += '- Indirizzo: '+im.indirizzo+'\n';
   if(zona) msg += '- Comune/zona: '+zona+'\n';
-  if(prezzo) msg += '- Prezzo: '+prezzo+'\n';
+  msg += '- PRIVACY SOCIAL: NON mostrare prezzo, indirizzo/civico, proprietario o telefono nel video, nelle scritte o nella caption. Chiusura obbligatoria: Scrivi INFO nei commenti e ti mando prezzo e dettagli in privato.\n';
   if(im.mq) msg += '- Superficie: '+im.mq+' m²\n';
   if(locali) msg += '- Locali: '+locali+'\n';
   if(im.bagni) msg += '- Bagni: '+im.bagni+'\n';
@@ -17565,7 +17576,7 @@ function reelPickImmobile(){
 
   _reelFoto = _mktFotoUrls(im).map(url=>({type:'foto', url, included:true}));
   const linkEl = document.getElementById('reel-link'); if(linkEl) linkEl.value = im.linkPortale || '';
-  const musicaEl = document.getElementById('reel-musica'); if(musicaEl) musicaEl.value = 'elegante';
+  const musicaEl = document.getElementById('reel-musica'); if(musicaEl) musicaEl.value = 'vivace';
   const logoPosEl = document.getElementById('reel-logo-pos'); if(logoPosEl) logoPosEl.value = 'top-left';
   const logoSizeEl = document.getElementById('reel-logo-size'); if(logoSizeEl) logoSizeEl.value = '64';
   const durEl = document.getElementById('reel-durfoto'); if(durEl) durEl.value = '2.2';
@@ -39391,7 +39402,7 @@ async function vaiRaccontaClipAI(){
         +'\n\nVINCOLO ASSOLUTO DI CONTESTO: ogni scritta va posizionata DENTRO l\'intervallo della clip il cui contenuto descrive. Mai una scritta sulla cucina mentre si vede il giardino. Se un dato non ha una clip adatta, mettilo su una clip di apertura/chiusura come dato generale.'
         +'\nDENSITÀ E NON SOVRAPPORRE (regola ferrea): metti UNA sola scritta principale per ogni clip breve, e al massimo DUE (ben distanziate nel tempo, mai contemporanee) per le clip lunghe. Le scritte NON devono MAI sovrapporsi tra loro: quando una finisce, poi inizia la successiva. Meglio poche scritte ben leggibili che tante ammassate. Le clip "solo riempimento" possono restare senza. Non lasciare lunghi tratti muti, ma non riempire ogni secondo.'
         +'\nSFRUTTA TUTTI I DATI: ti ho dato molti dati reali (mq, locali, camere, bagni, piano, anno, classe energetica, riscaldamento, stato, esposizione, dotazioni come giardino/terrazzo/box/piscina, distanze da mare/centro/servizi, spese, e la descrizione completa dell\'agente). USALI il più possibile: ogni dato interessante può diventare una scritta, abbinato alla clip giusta secondo la mappa. È uno spreco lasciare dati inutilizzati.'
-        +'\nFRASI NARRATE CON I DATI (importante): almeno alcune scritte devono essere piccole frasi di senso compiuto che INTRECCIANO il dato tecnico col racconto, come in una didascalia parlata — non solo etichette secche. Esempi del tono voluto: "165 mq che respirano su un giardino privato", "A meno di 2 km dal mare, immersa nella campagna cilentana", "Tre livelli, con garage e pannelli solari già installati". Alterna queste frasi narrate (ruolo "racconto") a poche etichette brevi d\'impatto (mq, prezzo, stato).'
+        +'\nFRASI NARRATE CON I DATI (importante): almeno alcune scritte devono essere piccole frasi di senso compiuto che INTRECCIANO il dato tecnico col racconto, come in una didascalia parlata — non solo etichette secche. Esempi del tono voluto: "165 mq che respirano su un giardino privato", "A meno di 2 km dal mare, immersa nella campagna cilentana", "Tre livelli, con garage e pannelli solari già installati". Alterna queste frasi narrate (ruolo "racconto") a poche etichette brevi d\'impatto (mq, zona, stato; mai prezzo o civico).'
         +'\n\nSTRUTTURA NARRATIVA (seguila quando le clip lo permettono, senza forzarla): 1 il posto dove ci troviamo, 2 caratteristiche della zona, 3 caratteristiche dell\'immobile, 4 presentazione ambienti (prima zona giorno poi notte), 5 considerazioni finali e invito all\'azione.'
         +'\nSTILE — PARLATO NATURALE: come un agente che accompagna di persona la visita, frasi che scorrono, calde e vere. Scritte brevi da video verticale: titoli di 2-6 parole e al massimo 40 caratteri (frasi "racconto" al massimo 60), al massimo una riga piccola "sotto". Maiuscola SOLO all\'inizio e nei nomi propri, come si scrive in italiano (es. "Il terrazzo guarda il mare", mai "Il Terrazzo Guarda il Mare").'
         +'\nANTI-RIPETIZIONE: mai la stessa formula, incipit o aggettivo in due scritte; ogni scritta con una costruzione diversa.'
@@ -39509,7 +39520,7 @@ async function vaiMontaDaSolo(){
       '\n5. CHIUSURA — considerazione finale sincera + invito all\'azione (prezzo se disponibile, contatto).'+
       '\n\nDENSITÀ E NON SOVRAPPORRE (regola ferrea): metti UNA sola scritta principale per ogni clip/scena breve, e al massimo DUE (ben distanziate, mai contemporanee) per le clip lunghe. Le scritte NON devono MAI sovrapporsi tra loro nel tempo: quando una finisce, poi comincia la successiva. Meglio poche scritte ben leggibili che tante ammassate una sull\'altra. Copri il racconto senza lasciare lunghi tratti muti, ma non riempire ogni secondo.'+
       '\nSFRUTTA TUTTI I DATI: ti ho dato molti dati reali (mq, locali, camere, bagni, piano, anno, classe energetica, riscaldamento, stato, esposizione, dotazioni come giardino/terrazzo/box/piscina, distanze da mare/centro/servizi, spese, e la descrizione completa dell\'agente). USALI il più possibile: ogni dato interessante può diventare una scritta, abbinato al momento giusto del video. Se un dato non ha una scena adatta, mettilo su apertura o chiusura. È uno spreco lasciare dati inutilizzati.'+
-      '\nFRASI NARRATE CON I DATI (importante): almeno alcune scritte devono essere piccole frasi di senso compiuto che INTRECCIANO il dato tecnico col racconto, come in una didascalia parlata — non solo etichette secche. Esempi del tono voluto: "165 mq che respirano su un giardino privato", "A meno di 2 km dal mare, immersa nella campagna cilentana", "Tre livelli, con garage e pannelli solari già installati". Alterna queste frasi narrate (ruolo "racconto") a poche etichette brevi d\'impatto (mq, prezzo, stato).'+
+      '\nFRASI NARRATE CON I DATI (importante): almeno alcune scritte devono essere piccole frasi di senso compiuto che INTRECCIANO il dato tecnico col racconto, come in una didascalia parlata — non solo etichette secche. Esempi del tono voluto: "165 mq che respirano su un giardino privato", "A meno di 2 km dal mare, immersa nella campagna cilentana", "Tre livelli, con garage e pannelli solari già installati". Alterna queste frasi narrate (ruolo "racconto") a poche etichette brevi d\'impatto (mq, zona, stato; mai prezzo o civico).'+
       '\nSTILE — PARLATO NATURALE: scrivi come un agente che accompagna di persona la visita, frasi che scorrono, calde e vere, come parlate a voce. Niente linguaggio da annuncio, niente elenco puntato travestito da frase. Scritte brevi (adatte al video verticale): titoli di 2-6 parole e al massimo 40 caratteri (frasi "racconto" al massimo 60), al massimo una riga piccola "sotto". Maiuscola SOLO all\'inizio e nei nomi propri, come si scrive in italiano (es. "Il terrazzo guarda il mare", mai "Il Terrazzo Guarda il Mare").'+
       '\nANTI-RIPETIZIONE (fondamentale): non ripetere MAI la stessa formula, lo stesso incipit o lo stesso aggettivo in due scritte. Ogni scritta deve avere una costruzione diversa (una domanda, un\'osservazione, un dato raccontato, un invito...). Se due scritte ti vengono simili, riscrivine una.'+
       '\nDESCRIZIONE AGENTE: è la tua MINIERA più ricca — estrai da lì dettagli concreti e sfumature (ristrutturazioni, finiture, esposizione, storia, vicinanze) e trasformali in scritte, con parole TUE, mai copiando frasi intere.'+
@@ -40981,7 +40992,7 @@ function _vaiGobboRenderControlli(){
     az.innerHTML='<button id="vai-gobbo-avvia-cam" class="vai-start-btn vai-start-vdi">📷 Attiva la videocamera</button>'+scrollBtn;
   } else {
     az.innerHTML=
-      '<button id="vai-gobbo-flip" class="vai-start-btn vai-start-vdi">🔄 Cambia camera</button>'+
+       '<button id="vai-gobbo-flip" class="vai-start-btn vai-start-vdi" '+(g.registrando?'disabled style="opacity:.45"':'')+'>🔄 Cambia camera</button>'+
       scrollBtn+
       (g.registrando
         ? '<button id="vai-gobbo-stop" class="vai-start-btn vai-start-open">⏹ Ferma la registrazione</button>'
@@ -40995,7 +41006,7 @@ function _vaiGobboRenderControlli(){
 }
 
 function _vaiGobboCambiaCamera(){
-  const g=_vaiGobbo; if(!g || !g.stream) return;
+  const g=_vaiGobbo; if(!g || !g.stream || g.registrando) return;
   g.facing=(g.facing==='user')?'environment':'user';
   g.stream.getTracks().forEach(t=>t.stop());
   g.stream=null;
@@ -41035,12 +41046,12 @@ function _vaiGobboInizia(){
   const mime=_vaiGobboMime();
   try{
     g.rec=mime ? new MediaRecorder(g.stream,{ mimeType:mime }) : new MediaRecorder(g.stream);
-    g.mime=mime||'video/webm';
+    g.mime=(g.rec && g.rec.mimeType)||mime||'video/webm';
   }catch(e){ toast('Non riesco ad avviare la registrazione: '+((e&&e.message)||e),'error'); return; }
   g.chunks=[];
   g.rec.ondataavailable=function(e){ if(e.data && e.data.size) g.chunks.push(e.data); };
   g.rec.onstop=_vaiGobboRegistrazioneFinita;
-  g.rec.start();
+  g.rec.start(1000);
   g.registrando=true;
   if(!g.scrollTimer) _vaiGobboToggleScroll();   // fa scorrere da sola, se non era già partito
   _vaiGobboRenderControlli();
@@ -41098,11 +41109,12 @@ function _vaiGobboUsaClip(){
   try{ vaiClipSelect(_vaiClips.length-1, true); }catch(e){}
   _vaiDirty=true;
   toast('🎤 Clip del gobbo aggiunta: ora puoi montarla come le altre','success');
-  _vaiGobboChiudi();
+  _vaiGobboChiudi(true);
 }
 
-function _vaiGobboChiudi(){
+function _vaiGobboChiudi(forza){
   const g=_vaiGobbo; if(!g) return;
+  if(!forza && (g.registrando || g.blob) && !window.confirm('Chiudi il Gobbo? La clip non ancora aggiunta al montaggio verrà persa.')) return;
   try{ if(g.rec && g.registrando) g.rec.stop(); }catch(e){}
   try{ if(g.stream) g.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
   if(g.scrollTimer) clearInterval(g.scrollTimer);
