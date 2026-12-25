@@ -8432,3 +8432,94 @@ window.__ceInternals = {
   setInterval(sync,800);
   console.info('[v255] Backup/impronta mobile full width, sidebar desktop nascosta');
 })();
+
+/* ═══ v256: collegamento agente + watchdog sync ═══
+   Screenshot 25/12: home con "Agente non collegato", sync idle e KPI
+   parziali. Il resolver originale collega solo usrRef o nome identico.
+   Qui aggiungiamo solo match univoci (email, nome normalizzato/invertito,
+   unico agente attivo senza usrRef per manager). Il collegamento viene
+   salvato in D.agenti SOLO dopo sync cloud ok: con dati parziali non si
+   scrive nulla, per non spingere un archivio incompleto sul cloud.
+   Dashboard/Clienti/Immobili non vengono ridisegnate o alterate. */
+(function(){
+  if(window.__v256AgentSync) return; window.__v256AgentSync=true;
+  var original=window._agenteCorrente;
+  var attempts=0,lastAttempt=0,persistedFor='';
+  function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9@.]+/g,' ').trim();}
+  function tokens(s){return norm(s).split(/\s+/).filter(Boolean);}
+  function sameTokens(a,b){var x=tokens(a).sort(),y=tokens(b).sort();return x.length>1&&x.length===y.length&&x.every(function(v,i){return v===y[i];});}
+  function user(){try{return window._currentUser||null;}catch(e){return null;}}
+  function agents(){return (window.D&&Array.isArray(window.D.agenti))?window.D.agenti:[];}
+  function active(a){var s=norm(a&&(a.stato||a.status));return !a||(!a.archiviato&&!a.eliminato&&s!=='inattivo'&&s!=='archiviato'&&s!=='eliminato');}
+  function result(a,i,via){return {uuid:a.uuid||'',nome:a.nome||'',ref:i,_via:via};}
+  function unique(list,via){return list.length===1?result(list[0].a,list[0].i,via):null;}
+  function resolve(){
+    try{if(typeof original==='function'){var o=original();if(o&&o.nome)return o;}}catch(e){}
+    var u=user();if(!u)return null;
+    var list=agents().map(function(a,i){return {a:a,i:i};}).filter(function(x){return x.a&&active(x.a);});
+    var ids=[u.id,u.email,u.user].map(norm).filter(Boolean);
+    var byRef=list.filter(function(x){return x.a.usrRef&&ids.indexOf(norm(x.a.usrRef))>=0;});
+    var found=unique(byRef,'usrRef-email');if(found)return found;
+    var email=norm(u.email||u.user);
+    if(email&&email.indexOf('@')>0){
+      found=unique(list.filter(function(x){return norm(x.a.email)===email;}),'email');if(found)return found;
+    }
+    var nome=u.nome||'';
+    if(nome){
+      found=unique(list.filter(function(x){return sameTokens(x.a.nome,nome);}),'nome-normalizzato');if(found)return found;
+      var ut=tokens(nome);
+      found=unique(list.filter(function(x){var at=tokens(x.a.nome);return ut.length>1&&ut.every(function(t){return at.indexOf(t)>=0;});}),'nome-token');if(found)return found;
+    }
+    var role=norm(u.ruolo||u.role);
+    if(role==='manager'||role==='titolare'||role==='admin'){
+      found=unique(list.filter(function(x){return !x.a.usrRef;}),'unico-agente-manager');if(found)return found;
+    }
+    return null;
+  }
+  window._agenteCorrente=resolve;
+  window.__v256ResolveAgent=resolve;
+  function persistIfSafe(){
+    var u=user(),s=window._cloudSyncStatus||{};
+    if(!u||!u.id||s.state!=='ok')return false;
+    var key=String(u.id)+'|'+String(s.lastOk||'');
+    if(persistedFor===key)return false;
+    var r=resolve();if(!r)return false;
+    var a=agents()[r.ref];if(!a)return false;
+    persistedFor=key;
+    if(!a.usrRef){
+      a.usrRef=String(u.id);
+      try{if(typeof window.saveD==='function')window.saveD();}catch(e){console.warn('[v256] salvataggio collegamento agente',e);}
+      console.info('[v256] agente collegato a utente',r.nome,r._via);
+    }
+    return true;
+  }
+  function loggedIn(){
+    var u=user();if(!u||!(u.id||u.email||u.user))return false;
+    var ls=document.getElementById('login-screen');
+    return !ls||ls.style.display==='none'||getComputedStyle(ls).display==='none';
+  }
+  function refresh(){
+    persistIfSafe();
+    try{if(typeof window.mobRefresh==='function')window.mobRefresh();}catch(e){}
+    try{if(typeof window._updateSyncBadge==='function')window._updateSyncBadge();}catch(e){}
+  }
+  function watchdog(){
+    if(!loggedIn())return;
+    var s=window._cloudSyncStatus||{state:'idle'};
+    if(s.state==='ok'){persistIfSafe();return;}
+    if(s.state!=='idle')return;
+    if(!window._cloudReady||typeof window._cloudPullWithRetry!=='function')return;
+    var now=Date.now();
+    if(attempts>=3||now-lastAttempt<15000)return;
+    attempts++;lastAttempt=now;
+    console.warn('[v256] sync idle dopo login: avvio pull cloud, tentativo',attempts);
+    Promise.resolve(window._cloudPullWithRetry({fromLogin:false})).then(function(ok){
+      if(ok){attempts=0;refresh();}
+    }).catch(function(e){console.warn('[v256] pull watchdog',e);});
+  }
+  window.__v256SyncWatchdog=watchdog;
+  setTimeout(watchdog,1200);
+  setInterval(watchdog,5000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(watchdog,300);});
+  console.info('[v256] collegamento agente robusto e watchdog sync attivi');
+})();
